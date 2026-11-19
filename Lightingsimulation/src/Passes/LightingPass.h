@@ -1,0 +1,63 @@
+#pragma once
+
+#include <d3d11.h>
+#include <DirectXMath.h>
+#include <wrl/client.h>
+#include <array>
+#include "../Graphics/RenderPass.h"
+#include "../Graphics/ShaderHotReload.h"
+#include "../Graphics/IBLResources.h"
+
+/// G-Buffer を参照して HDR バッファへ PBR ライティング結果（複数ライト + Split-Sum IBL）を出力するパス。
+class LightingPass final : public RenderPass {
+public:
+    static constexpr UINT kMaxLights = 64;
+
+    bool Initialize(ID3D11Device* device, ID3D11DeviceContext* context);
+    void UpdateShaders(ID3D11Device* device);
+
+    const char* GetName() const override { return "LightingPass"; }
+    void        Execute(RenderContext& ctx) override;
+
+    std::array<const ShaderHotReload*, 2> GetShaders() const {
+        return { &m_vs, &m_ps };
+    }
+
+private:
+    struct alignas(16) LightingCB {
+        DirectX::XMFLOAT4X4 invViewProj;
+        DirectX::XMFLOAT4X4 lightViewProj;
+        DirectX::XMFLOAT3   cameraPos;
+        UINT                lightCount;
+        float               shadowBias;
+        float               shadowNormalBias;
+        int                 shadowEnabled;
+        int                 shadowPcf;
+        float               shadowMapSize;
+        int                 ssaoEnabled;
+        float               iblIntensity;
+        int                 drawSkybox;
+        float               maxPrefilterLod;
+        float               toonBlend;
+        float               toonThreshold;
+        float               toonSoftness;
+        float               toonShadowFloor;
+        float               toonIndirectSat;
+        float               charaLightPitchScale;
+        DirectX::XMFLOAT2   pad2;
+        DirectX::XMFLOAT3   toonShadowTint;
+        float               pad3;
+    };
+
+    ShaderHotReload m_vs;
+    ShaderHotReload m_ps;
+    IBLResources    m_ibl;
+
+    Microsoft::WRL::ComPtr<ID3D11Buffer>             m_constantBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer>             m_lightBuffer;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_lightBufferSrv;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState>       m_shadowSampler;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState>       m_linearClampSampler;
+    Microsoft::WRL::ComPtr<ID3D11RasterizerState>    m_rasterizerState;
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilState>  m_depthStencilState;
+};

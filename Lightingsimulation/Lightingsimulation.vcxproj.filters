@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="ソース ファイル">
@@ -13,5 +13,152 @@
       <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
       <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
     </Filter>
+    <Filter Include="external">
+      <UniqueIdentifier>{8D2C56A1-4F3B-4E2A-9B1C-1234567890AB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="external\imgui">
+      <UniqueIdentifier>{9E3D67B2-504C-4F3B-AC2D-2345678901BC}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-444455556666}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Graphics">
+      <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-444455556667}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Passes">
+      <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-444455556668}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="shaders">
+      <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-444455556669}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\main.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Graphics\RenderTarget.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Graphics\ShaderHotReload.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Graphics\Mesh.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Graphics\IBLResources.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Passes\ShadowPass.cpp">
+      <Filter>src\Passes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Passes\GBufferPass.cpp">
+      <Filter>src\Passes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Passes\SSAOPass.cpp">
+      <Filter>src\Passes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Passes\LightingPass.cpp">
+      <Filter>src\Passes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Passes\ToneMapPass.cpp">
+      <Filter>src\Passes</Filter>
+    </ClCompile>
+    <ClCompile Include="external\imgui\imgui.cpp">
+      <Filter>external\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="external\imgui\imgui_demo.cpp">
+      <Filter>external\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="external\imgui\imgui_draw.cpp">
+      <Filter>external\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="external\imgui\imgui_tables.cpp">
+      <Filter>external\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="external\imgui\imgui_widgets.cpp">
+      <Filter>external\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="external\imgui\backends\imgui_impl_win32.cpp">
+      <Filter>external\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="external\imgui\backends\imgui_impl_dx11.cpp">
+      <Filter>external\imgui</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\Graphics\Dx11Helpers.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Graphics\RenderTarget.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Graphics\ShaderHotReload.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Graphics\RenderContext.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Graphics\RenderPass.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Graphics\Mesh.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Graphics\LightData.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Graphics\IBLResources.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Passes\ShadowPass.h">
+      <Filter>src\Passes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Passes\GBufferPass.h">
+      <Filter>src\Passes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Passes\SSAOPass.h">
+      <Filter>src\Passes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Passes\LightingPass.h">
+      <Filter>src\Passes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Passes\ToneMapPass.h">
+      <Filter>src\Passes</Filter>
+    </ClInclude>
+    <ClInclude Include="external\imgui\imconfig.h">
+      <Filter>external\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="external\imgui\imgui.h">
+      <Filter>external\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="external\imgui\imgui_internal.h">
+      <Filter>external\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="external\imgui\backends\imgui_impl_win32.h">
+      <Filter>external\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="external\imgui\backends\imgui_impl_dx11.h">
+      <Filter>external\imgui</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="shaders\Shadow.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\GBuffer.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\SSAO.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Lighting.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\IBLBake.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\ToneMap.hlsl">
+      <Filter>shaders</Filter>
+    </None>
   </ItemGroup>
 </Project>

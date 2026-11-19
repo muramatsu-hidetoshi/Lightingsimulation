@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="Lightingsimulation/Lightingsimulation.vcxproj" />
+  <Project Path="Lightingsimulation/Lightingsimulation.vcxproj" Id="7042cf1e-bfbd-4e0f-839c-4e48a6833028" />
 </Solution>

@@ -1,0 +1,167 @@
+#include "LightingPass.h"
+#include "../Graphics/RenderContext.h"
+#include "../Graphics/Dx11Helpers.h"
+#include <algorithm>
+#include <cstring>
+
+using namespace DirectX;
+
+bool LightingPass::Initialize(ID3D11Device* device, ID3D11DeviceContext* context) {
+    if (!m_vs.InitVertexShader(device, "shaders/Lighting.hlsl", "VSMain") ||
+        !m_ps.InitPixelShader(device, "shaders/Lighting.hlsl", "PSMain")) {
+        return false;
+    }
+
+    if (!m_ibl.Initialize(device, context)) {
+        return false;
+    }
+
+    if (!Dx11Helpers::CreateDynamicConstantBuffer<LightingCB>(device, m_constantBuffer)) {
+        return false;
+    }
+
+    // StructuredBuffer<LightData> 用動的バッファ作成
+    D3D11_BUFFER_DESC lbDesc{};
+    lbDesc.ByteWidth           = sizeof(LightData) * kMaxLights;
+    lbDesc.Usage               = D3D11_USAGE_DYNAMIC;
+    lbDesc.BindFlags           = D3D11_BIND_SHADER_RESOURCE;
+    lbDesc.CPUAccessFlags      = D3D11_CPU_ACCESS_WRITE;
+    lbDesc.MiscFlags           = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+    lbDesc.StructureByteStride = sizeof(LightData);
+    if (FAILED(device->CreateBuffer(&lbDesc, nullptr, &m_lightBuffer))) {
+        return false;
+    }
+
+    D3D11_SHADER_RESOURCE_VIEW_DESC lbSrvDesc{};
+    lbSrvDesc.Format              = DXGI_FORMAT_UNKNOWN;
+    lbSrvDesc.ViewDimension       = D3D11_SRV_DIMENSION_BUFFER;
+    lbSrvDesc.Buffer.FirstElement = 0;
+    lbSrvDesc.Buffer.NumElements  = kMaxLights;
+    if (FAILED(device->CreateShaderResourceView(m_lightBuffer.Get(), &lbSrvDesc, &m_lightBufferSrv))) {
+        return false;
+    }
+
+    D3D11_RASTERIZER_DESC rsDesc{};
+    rsDesc.FillMode = D3D11_FILL_SOLID;
+    rsDesc.CullMode = D3D11_CULL_NONE;
+    if (FAILED(device->CreateRasterizerState(&rsDesc, &m_rasterizerState))) {
+        return false;
+    }
+
+    D3D11_DEPTH_STENCIL_DESC dsDesc{};
+    dsDesc.DepthEnable    = FALSE;
+    dsDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+    if (FAILED(device->CreateDepthStencilState(&dsDesc, &m_depthStencilState))) {
+        return false;
+    }
+
+    D3D11_SAMPLER_DESC sampDesc{};
+    sampDesc.Filter         = D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
+    sampDesc.AddressU       = D3D11_TEXTURE_ADDRESS_BORDER;
+    sampDesc.AddressV       = D3D11_TEXTURE_ADDRESS_BORDER;
+    sampDesc.AddressW       = D3D11_TEXTURE_ADDRESS_BORDER;
+    sampDesc.BorderColor[0] = 1.0f;
+    sampDesc.BorderColor[1] = 1.0f;
+    sampDesc.BorderColor[2] = 1.0f;
+    sampDesc.BorderColor[3] = 1.0f;
+    sampDesc.ComparisonFunc = D3D11_COMPARISON_LESS_EQUAL;
+    if (FAILED(device->CreateSamplerState(&sampDesc, &m_shadowSampler))) {
+        return false;
+    }
+
+    D3D11_SAMPLER_DESC linDesc{};
+    linDesc.Filter   = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    linDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+    linDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+    linDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    linDesc.MaxLOD   = D3D11_FLOAT32_MAX;
+    if (FAILED(device->CreateSamplerState(&linDesc, &m_linearClampSampler))) {
+        return false;
+    }
+
+    return true;
+}
+
+void LightingPass::UpdateShaders(ID3D11Device* device) {
+    m_vs.Update(device);
+    m_ps.Update(device);
+}
+
+void LightingPass::Execute(RenderContext& ctx) {
+    if (!enabled || !ctx.context) {
+        return;
+    }
+
+    ID3D11DeviceContext* context = ctx.context;
+
+    const UINT lightCount = static_cast<UINT>(std::min<size_t>(ctx.lights.size(), kMaxLights));
+    if (lightCount > 0) {
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        if (SUCCEEDED(context->Map(m_lightBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+            std::memcpy(mapped.pData, ctx.lights.data(), sizeof(LightData) * lightCount);
+            context->Unmap(m_lightBuffer.Get(), 0);
+        }
+    }
+
+    ctx.hdrAIsCurrent = true;
+    ID3D11RenderTargetView* rtv = ctx.GetCurrentHDR().GetRtv();
+    context->OMSetRenderTargets(1, &rtv, nullptr);
+
+    D3D11_VIEWPORT vp{};
+    vp.Width    = static_cast<float>(ctx.width);
+    vp.Height   = static_cast<float>(ctx.height);
+    vp.MaxDepth = 1.0f;
+    context->RSSetViewports(1, &vp);
+    context->RSSetState(m_rasterizerState.Get());
+    context->OMSetDepthStencilState(m_depthStencilState.Get(), 0);
+
+    LightingCB cb{};
+    cb.invViewProj      = ctx.invViewProj;
+    cb.lightViewProj    = ctx.lightViewProj;
+    cb.cameraPos        = ctx.cameraPos;
+    cb.lightCount       = lightCount;
+    cb.shadowBias       = ctx.shadowBias;
+    cb.shadowNormalBias = ctx.shadowNormalBias;
+    cb.shadowEnabled    = ctx.shadowEnabled ? 1 : 0;
+    cb.shadowPcf        = ctx.shadowPcf ? 1 : 0;
+    cb.shadowMapSize    = static_cast<float>(ctx.shadowMapSize);
+    cb.ssaoEnabled      = ctx.ssaoEnabled ? 1 : 0;
+    cb.iblIntensity         = ctx.iblIntensity;
+    cb.drawSkybox           = ctx.drawSkybox ? 1 : 0;
+    cb.maxPrefilterLod      = IBLResources::kMaxPrefilterLod;
+    cb.toonBlend            = ctx.toonBlend;
+    cb.toonThreshold        = ctx.toonThreshold;
+    cb.toonSoftness         = ctx.toonSoftness;
+    cb.toonShadowFloor      = ctx.toonShadowFloor;
+    cb.toonIndirectSat      = ctx.toonIndirectSat;
+    cb.charaLightPitchScale = ctx.charaLightPitchScale;
+    cb.toonShadowTint       = ctx.toonShadowTint;
+    Dx11Helpers::UpdateConstantBuffer(context, m_constantBuffer.Get(), cb);
+
+    ID3D11Buffer* psCB = m_constantBuffer.Get();
+    context->PSSetConstantBuffers(0, 1, &psCB);
+
+    ID3D11ShaderResourceView* srvs[11] = {
+        ctx.rt0AlbedoMetallic.GetSrv(),
+        ctx.rt1NormalRoughness.GetSrv(),
+        ctx.rt2Ids.GetSrv(),
+        ctx.depth.GetSrv(),
+        ctx.shadowMap.GetSrv(),
+        ctx.ssaoBlurred.GetSrv(),
+        m_lightBufferSrv.Get(),
+        m_ibl.GetIrradianceSrv(),
+        m_ibl.GetPrefilterSrv(),
+        m_ibl.GetBrdfLutSrv(),
+        m_ibl.GetEnvMapSrv(),
+    };
+    context->PSSetShaderResources(0, 11, srvs);
+
+    ID3D11SamplerState* samplers[2] = { m_shadowSampler.Get(), m_linearClampSampler.Get() };
+    context->PSSetSamplers(0, 2, samplers);
+
+    context->VSSetShader(m_vs.GetVertexShader(), nullptr, 0);
+    context->PSSetShader(m_ps.GetPixelShader(), nullptr, 0);
+    Dx11Helpers::DrawFullscreenTriangle(context);
+
+    ctx.ClearBindings();
+}

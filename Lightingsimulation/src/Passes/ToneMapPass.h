@@ -1,0 +1,38 @@
+#pragma once
+
+#include <d3d11.h>
+#include <DirectXMath.h>
+#include <wrl/client.h>
+#include <array>
+#include "../Graphics/RenderPass.h"
+#include "../Graphics/ShaderHotReload.h"
+
+/// HDR バッファ（または G-Buffer デバッグビュー）をトーンマップ＋ガンマ補正してバックバッファへ出力するパス。
+class ToneMapPass final : public RenderPass {
+public:
+    float exposure = 1.0f;
+
+    bool Initialize(ID3D11Device* device);
+    void UpdateShaders(ID3D11Device* device);
+
+    const char* GetName() const override { return "ToneMapPass"; }
+    void        Execute(RenderContext& ctx) override;
+
+    std::array<const ShaderHotReload*, 2> GetShaders() const {
+        return { &m_vs, &m_ps };
+    }
+
+private:
+    struct alignas(16) ToneMapCB {
+        int               debugViewMode;
+        float             exposure;
+        DirectX::XMFLOAT2 pad;
+    };
+
+    ShaderHotReload m_vs;
+    ShaderHotReload m_ps;
+
+    Microsoft::WRL::ComPtr<ID3D11Buffer>            m_constantBuffer;
+    Microsoft::WRL::ComPtr<ID3D11RasterizerState>   m_rasterizerState;
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> m_depthStencilState;
+};
