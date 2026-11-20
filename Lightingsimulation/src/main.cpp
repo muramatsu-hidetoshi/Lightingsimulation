@@ -5,18 +5,24 @@
 #include <wrl/client.h>
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <string>
 #include <vector>
 
 #include "imgui.h"
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx11.h"
 
+#include "Core/PresetManager.h"
 #include "Graphics/RenderContext.h"
 #include "Graphics/Mesh.h"
 #include "Passes/ShadowPass.h"
 #include "Passes/GBufferPass.h"
 #include "Passes/SSAOPass.h"
 #include "Passes/LightingPass.h"
+#include "Passes/SSRPass.h"
+#include "Passes/EdgeRimPass.h"
+#include "Passes/BloomPass.h"
 #include "Passes/ToneMapPass.h"
 
 #pragma comment(lib, "d3d11.lib")
@@ -224,11 +230,17 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     GBufferPass  gbufferPass;
     SSAOPass     ssaoPass;
     LightingPass lightingPass;
+    SSRPass      ssrPass;
+    EdgeRimPass  edgeRimPass;
+    BloomPass    bloomPass;
     ToneMapPass  toneMapPass;
     if (!shadowPass.Initialize(g_dx11.device.Get()) ||
         !gbufferPass.Initialize(g_dx11.device.Get()) ||
         !ssaoPass.Initialize(g_dx11.device.Get()) ||
         !lightingPass.Initialize(g_dx11.device.Get(), g_dx11.context.Get()) ||
+        !ssrPass.Initialize(g_dx11.device.Get()) ||
+        !edgeRimPass.Initialize(g_dx11.device.Get()) ||
+        !bloomPass.Initialize(g_dx11.device.Get()) ||
         !toneMapPass.Initialize(g_dx11.device.Get())) {
         MessageBoxW(hwnd, L"レンダリングパスの初期化に失敗しました。", L"Error", MB_OK | MB_ICONERROR);
         return -1;
@@ -242,10 +254,29 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     ImGui::StyleColorsDark();
 
+    // 日本語フォント読込（ツールチップ等の文字化け防止）
+    const char* fontPaths[] = {
+        "C:\\Windows\\Fonts\\meiryo.ttc",
+        "C:\\Windows\\Fonts\\YuGothM.ttc",
+        "C:\\Windows\\Fonts\\msgothic.ttc"
+    };
+    for (const char* fp : fontPaths) {
+        if (std::filesystem::exists(fp)) {
+            io.Fonts->AddFontFromFileTTF(fp, 16.0f, nullptr, io.Fonts->GetGlyphRangesJapanese());
+            break;
+        }
+    }
+
     ImGui_ImplWin32_Init(hwnd);
     ImGui_ImplDX11_Init(g_dx11.device.Get(), g_dx11.context.Get());
 
     ShowWindow(hwnd, nCmdShow);
+
+    char                     presetName[64] = "custom1";
+    std::vector<std::string> presetFiles    = PresetManager::ListPresetFiles();
+    int                      selectedPreset = 0;
+    std::string              presetStatus;
+    bool                     showBufferPreview = true;
 
     XMFLOAT3 cameraTarget{ 0.0f, 0.6f, 0.0f };
     float    cameraYaw      = 0.45f;
@@ -296,6 +327,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         gbufferPass.UpdateShaders(g_dx11.device.Get());
         ssaoPass.UpdateShaders(g_dx11.device.Get());
         lightingPass.UpdateShaders(g_dx11.device.Get());
+        ssrPass.UpdateShaders(g_dx11.device.Get());
+        edgeRimPass.UpdateShaders(g_dx11.device.Get());
+        bloomPass.UpdateShaders(g_dx11.device.Get());
         toneMapPass.UpdateShaders(g_dx11.device.Get());
 
         // ImGui フレーム開始
@@ -356,15 +390,108 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         }
 
         // コントロールパネル
+        auto Tip = [](const char* text) {
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+                ImGui::SetTooltip("%s", text);
+            }
+        };
+
+        auto syncFromFlags = [&](const PipelineFlags& f) {
+            shadowPass.enabled   = f.shadowEnabled;
+            ssaoPass.enabled     = f.ssaoEnabled;
+            ssrPass.enabled      = f.ssrEnabled;
+            edgeRimPass.enabled  = f.edgeRimEnabled;
+            bloomPass.enabled    = f.bloomEnabled;
+            toneMapPass.exposure = f.exposure;
+        };
+        auto captureFlags = [&]() -> PipelineFlags {
+            return {
+                shadowPass.enabled,
+                ssaoPass.enabled,
+                ssrPass.enabled,
+                edgeRimPass.enabled,
+                bloomPass.enabled,
+                toneMapPass.exposure
+            };
+        };
+
         ImGui::Begin("Lighting Simulation");
         ImGui::Text("FPS: %.1f (%.3f ms)", io.Framerate, 1000.0f / (io.Framerate > 0.0f ? io.Framerate : 1.0f));
+        ImGui::Checkbox("Show Buffer Preview", &showBufferPreview);
+        Tip("中間テクスチャ（G-Buffer / Shadow / SSAO / HDR / Bloom）のサムネイル表示を切り替えます");
         ImGui::Separator();
+
+        if (ImGui::CollapsingHeader("Presets", ImGuiTreeNodeFlags_DefaultOpen)) {
+            if (ImGui::Button("Bio7 PBR")) {
+                PipelineFlags f = captureFlags();
+                PresetManager::ApplyRealisticPBR(g_renderCtx, f);
+                syncFromFlags(f);
+                presetStatus = "Applied: Bio7 PBR";
+            }
+            Tip("低露出・深い影・濃いSSAO・強めのビネットによるリアル系PBR");
+            ImGui::SameLine();
+            if (ImGui::Button("2.5D Anime")) {
+                PipelineFlags f = captureFlags();
+                PresetManager::ApplyAnime25D(g_renderCtx, f);
+                syncFromFlags(f);
+                presetStatus = "Applied: 2.5D Anime";
+            }
+            Tip("Diffuse階調化・アウトライン・リムライト・影色ティントの2.5Dセルルック");
+            ImGui::SameLine();
+            if (ImGui::Button("Cyber Mirror")) {
+                PipelineFlags f = captureFlags();
+                PresetManager::ApplyCyberMirror(g_renderCtx, f);
+                syncFromFlags(f);
+                presetStatus = "Applied: Cyber Mirror";
+            }
+            Tip("高金属・SSR鏡面床・強Bloom・色収差のスタジオ表現");
+
+            ImGui::InputText("Name", presetName, sizeof(presetName));
+            if (ImGui::Button("Save Preset")) {
+                const std::filesystem::path p = std::filesystem::path("presets") / (std::string(presetName) + ".cfg");
+                if (PresetManager::SavePreset(p, g_renderCtx, captureFlags())) {
+                    presetFiles  = PresetManager::ListPresetFiles();
+                    presetStatus = "Saved: " + p.filename().string();
+                } else {
+                    presetStatus = "Save failed";
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Refresh")) {
+                presetFiles = PresetManager::ListPresetFiles();
+            }
+
+            if (!presetFiles.empty()) {
+                selectedPreset = std::clamp(selectedPreset, 0, static_cast<int>(presetFiles.size()) - 1);
+                if (ImGui::BeginCombo("Saved", presetFiles[selectedPreset].c_str())) {
+                    for (int i = 0; i < static_cast<int>(presetFiles.size()); ++i) {
+                        const bool isSel = (selectedPreset == i);
+                        if (ImGui::Selectable(presetFiles[i].c_str(), isSel)) {
+                            selectedPreset = i;
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+                if (ImGui::Button("Load Preset")) {
+                    const std::filesystem::path p = std::filesystem::path("presets") / presetFiles[selectedPreset];
+                    PipelineFlags f = captureFlags();
+                    if (PresetManager::LoadPreset(p, g_renderCtx, f)) {
+                        syncFromFlags(f);
+                        presetStatus = "Loaded: " + presetFiles[selectedPreset];
+                    }
+                }
+            }
+            if (!presetStatus.empty()) {
+                ImGui::TextDisabled("%s", presetStatus.c_str());
+            }
+        }
 
         const char* viewItems[] = { "Final (ToneMapped)", "Albedo", "Normal", "Roughness", "Metallic", "Depth", "Shadow Map", "SSAO" };
         int viewIndex = static_cast<int>(g_renderCtx.debugView);
         if (ImGui::Combo("View Mode", &viewIndex, viewItems, IM_ARRAYSIZE(viewItems))) {
             g_renderCtx.debugView = static_cast<DebugViewMode>(viewIndex);
         }
+        Tip("メイン画面に表示するバッファ（最終結果または各G-Buffer/中間パス）を切り替えます");
 
         if (ImGui::CollapsingHeader("Camera")) {
             ImGui::Text("L-Drag: Orbit | R/M-Drag: Pan | Wheel: Zoom");
@@ -381,8 +508,13 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
         if (ImGui::CollapsingHeader("Sphere Material (PBR)", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::ColorEdit3("Albedo", &g_renderCtx.sphereAlbedo.x);
+            Tip("物体の基本色（Metallic=1.0のときは鏡面反射の色になります）");
             ImGui::SliderFloat("Metallic", &g_renderCtx.sphereMetallic, 0.0f, 1.0f);
+            Tip("金属度（0: プラスチック等の非金属 / 1: 金属。上げると周囲を反射します）");
             ImGui::SliderFloat("Roughness", &g_renderCtx.sphereRoughness, 0.04f, 1.0f);
+            Tip("表面の粗さ（小さいほど鏡面ツルツル、大きいほどマットな拡散面）");
+            ImGui::SliderFloat("Floor Roughness", &g_renderCtx.planeRoughness, 0.04f, 1.0f);
+            Tip("床の粗さ（下げるほどSSRによる球体の映り込みがクッキリします）");
         }
 
         if (ImGui::CollapsingHeader("2.5D Cel-Look Fusion", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -393,18 +525,28 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
             if (ImGui::Button("Full 2.5D")) { g_renderCtx.toonBlend = 1.0f; }
 
             ImGui::SliderFloat("Toon Blend", &g_renderCtx.toonBlend, 0.0f, 1.0f);
+            Tip("0.0: ガチPBR 〜 1.0: 2.5Dセルルックのブレンド率");
             ImGui::SliderFloat("Threshold", &g_renderCtx.toonThreshold, 0.0f, 0.9f);
+            Tip("明暗が分かれる境界のしきい値（下げると明るい面積が増えます）");
             ImGui::SliderFloat("Softness", &g_renderCtx.toonSoftness, 0.005f, 0.3f);
+            Tip("明暗境界のボケ幅（小さいほどアニメ調のパキッとした境界になります）");
             ImGui::SliderFloat("Shadow Floor", &g_renderCtx.toonShadowFloor, 0.0f, 0.8f);
+            Tip("2.5D時の影側の最低明るさ（上げると影が重くなりすぎません）");
             ImGui::SliderFloat("Indirect Sat", &g_renderCtx.toonIndirectSat, 0.5f, 2.5f);
+            Tip("2.5D時の間接光（環境光）の彩度ブースト倍率");
             ImGui::SliderFloat("Chara Pitch Scale", &g_renderCtx.charaLightPitchScale, 0.0f, 1.0f);
+            Tip("球体(LightingID=1)のみライトの上下角度を寝かせる係数（顔影の軽減）");
             ImGui::ColorEdit3("Shadow Tint", &g_renderCtx.toonShadowTint.x);
+            Tip("2.5D時の影側に乗せる色味（青・紫系にするとアニメ調の影になります）");
         }
 
         if (ImGui::CollapsingHeader("IBL & Environment", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::SliderFloat("IBL Intensity", &g_renderCtx.iblIntensity, 0.0f, 3.0f);
+            Tip("環境マップによる間接光と金属映り込みの強さ");
             ImGui::Checkbox("Show Skybox", &g_renderCtx.drawSkybox);
+            Tip("背景にプロシージャルな空グラデーションを表示するか切り替えます");
             ImGui::SliderFloat("Exposure", &toneMapPass.exposure, 0.1f, 4.0f);
+            Tip("トーンマップ前の全体露出（カメラの明るさ倍率）");
         }
 
         if (ImGui::CollapsingHeader("Lights (StructuredBuffer)", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -472,16 +614,85 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
         if (ImGui::CollapsingHeader("Shadow", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::Checkbox("Enable Shadow", &shadowPass.enabled);
+            Tip("シャドウマップによる影の描画を切り替えます");
             ImGui::Checkbox("PCF Soft Shadow (3x3)", &g_renderCtx.shadowPcf);
+            Tip("3x3ハードウェアPCFで影のフチを滑らかにします");
             ImGui::SliderFloat("Depth Bias", &g_renderCtx.shadowBias, 0.0f, 0.01f, "%.5f");
+            Tip("表面の縞ノイズ(シャドウアクネ)を抑える深度オフセット（上げすぎると影が浮きます）");
             ImGui::SliderFloat("Normal Bias", &g_renderCtx.shadowNormalBias, 0.0f, 0.1f, "%.4f");
+            Tip("法線方向へのオフセットで斜め面のシャドウアクネを抑えます");
         }
 
         if (ImGui::CollapsingHeader("SSAO", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::Checkbox("Enable SSAO", &ssaoPass.enabled);
+            Tip("周囲の遮蔽による柔らかな接地影・凹み影のON/OFF");
             ImGui::SliderFloat("Radius", &g_renderCtx.ssaoRadius, 0.05f, 2.0f);
+            Tip("遮蔽を探索する半径（大きいほど広い範囲に影が広がります）");
             ImGui::SliderFloat("Bias", &g_renderCtx.ssaoBias, 0.001f, 0.1f, "%.4f");
+            Tip("平面に誤って影が出るのを防ぐ深度バイアス");
             ImGui::SliderFloat("Power", &g_renderCtx.ssaoPower, 0.5f, 4.0f);
+            Tip("AO影の濃さ（大きいほど接地部がくっきり暗くなります）");
+        }
+
+        if (ImGui::CollapsingHeader("SSR (Screen-Space Reflections)", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::Checkbox("Enable SSR", &ssrPass.enabled);
+            Tip("画面内オブジェクトの鏡面映り込み（SSR）のON/OFF");
+            ImGui::SliderFloat("SSR Intensity", &g_renderCtx.ssrIntensity, 0.0f, 2.0f);
+            Tip("SSRによる映り込みの強さ");
+            ImGui::SliderFloat("Max Roughness", &g_renderCtx.ssrMaxRoughness, 0.05f, 1.0f);
+            Tip("この粗さ以下の面だけSSRを計算します（粗い面はIBLに任せて高速化）");
+            ImGui::SliderFloat("Max Distance", &g_renderCtx.ssrMaxDistance, 1.0f, 20.0f);
+            Tip("反射レイを伸ばす最大距離");
+            ImGui::SliderFloat("Step Size", &g_renderCtx.ssrStepSize, 0.03f, 0.5f);
+            Tip("レイ1歩の進行幅（小さいほど高精度、大きいほど遠くまで届きます）");
+            ImGui::SliderFloat("Thickness", &g_renderCtx.ssrThickness, 0.05f, 1.0f);
+            Tip("交差判定で物体の厚みとみなす許容範囲");
+        }
+
+        if (ImGui::CollapsingHeader("World Style (Outline & Rim)", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::Checkbox("Enable Outline", &g_renderCtx.outlineEnabled);
+            Tip("リニア深度＋法線エッジ検出による輪郭線（OutlineMask対象のみ）");
+            ImGui::SliderFloat("Outline Width (px)", &g_renderCtx.outlineThickness, 0.5f, 5.0f);
+            Tip("輪郭線の太さ（ピクセル単位）");
+            ImGui::SliderFloat("Depth Threshold", &g_renderCtx.outlineDepthThreshold, 0.01f, 1.0f);
+            Tip("深度差エッジを検出するしきい値");
+            ImGui::SliderFloat("Normal Threshold", &g_renderCtx.outlineNormalThreshold, 0.05f, 1.0f);
+            Tip("法線の角度変化エッジを検出するしきい値");
+            ImGui::ColorEdit3("Outline Color", &g_renderCtx.outlineColor.x);
+            ImGui::Separator();
+            ImGui::Checkbox("Enable Screen Rim", &g_renderCtx.rimEnabled);
+            Tip("深度差による輪郭内側のアニメ調リムライト（HDR加算）");
+            ImGui::SliderFloat("Rim Offset (px)", &g_renderCtx.rimOffsetPx, 1.0f, 10.0f);
+            Tip("リムライトのフチ幅（ピクセル単位）");
+            ImGui::SliderFloat("Rim Depth Thresh", &g_renderCtx.rimDepthThreshold, 0.01f, 1.0f);
+            Tip("輪郭の内側と判定する深度差のしきい値");
+            ImGui::SliderFloat("Rim Intensity", &g_renderCtx.rimIntensity, 0.0f, 10.0f);
+            Tip("リムライトのHDR発光強さ（1.0以上でBloomにも乗ります）");
+            ImGui::ColorEdit3("Rim Color", &g_renderCtx.rimColor.x);
+        }
+
+        if (ImGui::CollapsingHeader("Bloom & Diffusion", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::Checkbox("Enable Bloom/Diff", &bloomPass.enabled);
+            Tip("高輝度加算(Bloom)と全体ソフト滲み(Diffusion)のON/OFF");
+            ImGui::SliderFloat("Bloom Threshold", &g_renderCtx.bloomThreshold, 0.0f, 5.0f);
+            Tip("Bloomで光り始める明るさのしきい値");
+            ImGui::SliderFloat("Bloom Intensity", &g_renderCtx.bloomIntensity, 0.0f, 3.0f);
+            Tip("抽出した高輝度光の加算強さ");
+            ImGui::SliderFloat("Diffusion", &g_renderCtx.diffusionIntensity, 0.0f, 1.0f);
+            Tip("画面全体をふわっと持ち上げるディフュージョンフィルター（Screen合成）");
+        }
+
+        if (ImGui::CollapsingHeader("Color Grading & Lens", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::SliderFloat("Contrast", &g_renderCtx.gradeContrast, 0.5f, 1.8f);
+            Tip("最終出力の明暗差（1.0が標準）");
+            ImGui::SliderFloat("Saturation", &g_renderCtx.gradeSaturation, 0.0f, 2.0f);
+            Tip("最終出力の彩度（0.0でモノクロ、1.0が標準）");
+            ImGui::ColorEdit3("Color Tint", &g_renderCtx.gradeTint.x);
+            Tip("画面全体の色味フィルター");
+            ImGui::SliderFloat("Vignette", &g_renderCtx.vignetteIntensity, 0.0f, 1.0f);
+            Tip("画面四隅を暗くする周辺減光（ビネット）の強さ");
+            ImGui::SliderFloat("Chromatic Aberr", &g_renderCtx.chromaticAberration, 0.0f, 0.02f, "%.4f");
+            Tip("画面周辺部のRGB色ズレ（色収差）の強さ");
         }
 
         if (ImGui::CollapsingHeader("Shader Hot-Reload", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -490,6 +701,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
             for (const auto* s : gbufferPass.GetShaders())  shaders.push_back(s);
             for (const auto* s : ssaoPass.GetShaders())     shaders.push_back(s);
             for (const auto* s : lightingPass.GetShaders()) shaders.push_back(s);
+            for (const auto* s : ssrPass.GetShaders())      shaders.push_back(s);
+            for (const auto* s : edgeRimPass.GetShaders())  shaders.push_back(s);
+            for (const auto* s : bloomPass.GetShaders())    shaders.push_back(s);
             for (const auto* s : toneMapPass.GetShaders())  shaders.push_back(s);
 
             for (const auto* shader : shaders) {
@@ -508,6 +722,45 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         }
         ImGui::End();
 
+        // 中間テクスチャ サムネイルプレビューウィンドウ
+        if (showBufferPreview) {
+            ImGui::Begin("Buffer Preview", &showBufferPreview);
+            ImGui::TextDisabled("クリックで View Mode を切替");
+            struct PreviewItem {
+                const char*               label;
+                ID3D11ShaderResourceView* srv;
+                DebugViewMode             mode;
+                ImVec2                    size;
+            };
+            const PreviewItem items[] = {
+                { "Albedo (RT0)",   g_renderCtx.rt0AlbedoMetallic.GetSrv(),  DebugViewMode::Albedo,    { 176.0f, 99.0f } },
+                { "Normal (RT1)",   g_renderCtx.rt1NormalRoughness.GetSrv(), DebugViewMode::Normal,    { 176.0f, 99.0f } },
+                { "Depth",          g_renderCtx.depth.GetSrv(),              DebugViewMode::Depth,     { 176.0f, 99.0f } },
+                { "Shadow Map",     g_renderCtx.shadowMap.GetSrv(),          DebugViewMode::ShadowMap, { 128.0f, 128.0f } },
+                { "SSAO",           g_renderCtx.ssaoBlurred.GetSrv(),        DebugViewMode::SSAO,      { 176.0f, 99.0f } },
+                { "HDR Buffer",     g_renderCtx.GetCurrentHDR().GetSrv(),    DebugViewMode::Final,     { 176.0f, 99.0f } },
+                { "Bloom (1/4)",    g_renderCtx.bloomQuarterA.GetSrv(),      DebugViewMode::Final,     { 176.0f, 99.0f } },
+            };
+
+            for (int i = 0; i < IM_ARRAYSIZE(items); ++i) {
+                if (!items[i].srv) {
+                    continue;
+                }
+                if (i % 2 == 1) {
+                    ImGui::SameLine();
+                }
+                ImGui::BeginGroup();
+                ImGui::Text("%s", items[i].label);
+                ImGui::PushID(i);
+                if (ImGui::ImageButton("##preview", reinterpret_cast<ImTextureID>(items[i].srv), items[i].size)) {
+                    g_renderCtx.debugView = items[i].mode;
+                }
+                ImGui::PopID();
+                ImGui::EndGroup();
+            }
+            ImGui::End();
+        }
+
         ImGui::Render();
 
         // パイプライン実行
@@ -515,6 +768,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         gbufferPass.Execute(g_renderCtx);
         ssaoPass.Execute(g_renderCtx);
         lightingPass.Execute(g_renderCtx);
+        ssrPass.Execute(g_renderCtx);
+        edgeRimPass.Execute(g_renderCtx);
+        bloomPass.Execute(g_renderCtx);
         toneMapPass.Execute(g_renderCtx);
 
         // バックバッファへ ImGui を重ねて描画

@@ -22,6 +22,9 @@
     <Filter Include="src">
       <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-444455556666}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\Core">
+      <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-444455556660}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\Graphics">
       <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-444455556667}</UniqueIdentifier>
     </Filter>
@@ -35,6 +38,9 @@
   <ItemGroup>
     <ClCompile Include="src\main.cpp">
       <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\PresetManager.cpp">
+      <Filter>src\Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Graphics\RenderTarget.cpp">
       <Filter>src\Graphics</Filter>
@@ -58,6 +64,15 @@
       <Filter>src\Passes</Filter>
     </ClCompile>
     <ClCompile Include="src\Passes\LightingPass.cpp">
+      <Filter>src\Passes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Passes\SSRPass.cpp">
+      <Filter>src\Passes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Passes\EdgeRimPass.cpp">
+      <Filter>src\Passes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Passes\BloomPass.cpp">
       <Filter>src\Passes</Filter>
     </ClCompile>
     <ClCompile Include="src\Passes\ToneMapPass.cpp">
@@ -86,6 +101,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\Core\PresetManager.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
     <ClInclude Include="src\Graphics\Dx11Helpers.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
@@ -122,6 +140,15 @@
     <ClInclude Include="src\Passes\LightingPass.h">
       <Filter>src\Passes</Filter>
     </ClInclude>
+    <ClInclude Include="src\Passes\SSRPass.h">
+      <Filter>src\Passes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Passes\EdgeRimPass.h">
+      <Filter>src\Passes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Passes\BloomPass.h">
+      <Filter>src\Passes</Filter>
+    </ClInclude>
     <ClInclude Include="src\Passes\ToneMapPass.h">
       <Filter>src\Passes</Filter>
     </ClInclude>
@@ -155,6 +182,15 @@
       <Filter>shaders</Filter>
     </None>
     <None Include="shaders\IBLBake.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\SSR.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\EdgeRim.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\Bloom.hlsl">
       <Filter>shaders</Filter>
     </None>
     <None Include="shaders\ToneMap.hlsl">

@@ -151,7 +151,7 @@ void GBufferPass::Execute(RenderContext& ctx) {
             XMMatrixIdentity(),
             XMFLOAT3(0.45f, 0.45f, 0.48f),
             0.0f,
-            0.75f,
+            ctx.planeRoughness,
             0,
             0,
             0,

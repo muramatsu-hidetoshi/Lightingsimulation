@@ -153,6 +153,7 @@
 
   <ItemGroup>
     <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\Core\PresetManager.cpp" />
     <ClCompile Include="src\Graphics\RenderTarget.cpp" />
     <ClCompile Include="src\Graphics\ShaderHotReload.cpp" />
     <ClCompile Include="src\Graphics\Mesh.cpp" />
@@ -161,6 +162,9 @@
     <ClCompile Include="src\Passes\GBufferPass.cpp" />
     <ClCompile Include="src\Passes\SSAOPass.cpp" />
     <ClCompile Include="src\Passes\LightingPass.cpp" />
+    <ClCompile Include="src\Passes\SSRPass.cpp" />
+    <ClCompile Include="src\Passes\EdgeRimPass.cpp" />
+    <ClCompile Include="src\Passes\BloomPass.cpp" />
     <ClCompile Include="src\Passes\ToneMapPass.cpp" />
     <ClCompile Include="external\imgui\imgui.cpp" />
     <ClCompile Include="external\imgui\imgui_demo.cpp" />
@@ -171,6 +175,7 @@
     <ClCompile Include="external\imgui\backends\imgui_impl_dx11.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\Core\PresetManager.h" />
     <ClInclude Include="src\Graphics\Dx11Helpers.h" />
     <ClInclude Include="src\Graphics\RenderTarget.h" />
     <ClInclude Include="src\Graphics\ShaderHotReload.h" />
@@ -183,6 +188,9 @@
     <ClInclude Include="src\Passes\GBufferPass.h" />
     <ClInclude Include="src\Passes\SSAOPass.h" />
     <ClInclude Include="src\Passes\LightingPass.h" />
+    <ClInclude Include="src\Passes\SSRPass.h" />
+    <ClInclude Include="src\Passes\EdgeRimPass.h" />
+    <ClInclude Include="src\Passes\BloomPass.h" />
     <ClInclude Include="src\Passes\ToneMapPass.h" />
     <ClInclude Include="external\imgui\imconfig.h" />
     <ClInclude Include="external\imgui\imgui.h" />
@@ -196,6 +204,9 @@
     <None Include="shaders\SSAO.hlsl" />
     <None Include="shaders\Lighting.hlsl" />
     <None Include="shaders\IBLBake.hlsl" />
+    <None Include="shaders\SSR.hlsl" />
+    <None Include="shaders\EdgeRim.hlsl" />
+    <None Include="shaders\Bloom.hlsl" />
     <None Include="shaders\ToneMap.hlsl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

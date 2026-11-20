@@ -26,13 +26,19 @@ private:
     struct alignas(16) ToneMapCB {
         int               debugViewMode;
         float             exposure;
-        DirectX::XMFLOAT2 pad;
+        float             contrast;
+        float             saturation;
+        DirectX::XMFLOAT3 colorTint;
+        float             vignetteIntensity;
+        float             chromaticAberration;
+        DirectX::XMFLOAT3 pad;
     };
 
     ShaderHotReload m_vs;
     ShaderHotReload m_ps;
 
     Microsoft::WRL::ComPtr<ID3D11Buffer>            m_constantBuffer;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState>      m_linearClampSampler;
     Microsoft::WRL::ComPtr<ID3D11RasterizerState>   m_rasterizerState;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilState> m_depthStencilState;
 };

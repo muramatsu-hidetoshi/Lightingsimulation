@@ -2,6 +2,7 @@
 
 #include <d3d11.h>
 #include <DirectXMath.h>
+#include <algorithm>
 #include <array>
 #include <vector>
 #include "RenderTarget.h"
@@ -52,6 +53,11 @@ struct RenderContext {
     ColorTarget hdrB;                // R16G16B16A16_FLOAT
     bool        hdrAIsCurrent = true;
 
+    // Bloom / Diffusion 共用縮小バッファ
+    ColorTarget bloomHalf;           // 1/2 解像度
+    ColorTarget bloomQuarterA;       // 1/4 解像度
+    ColorTarget bloomQuarterB;       // 1/4 解像度 (H/V ブラー用)
+
     ColorTarget& GetCurrentHDR() { return hdrAIsCurrent ? hdrA : hdrB; }
     ColorTarget& GetPreviousHDR() { return hdrAIsCurrent ? hdrB : hdrA; }
     void         SwapHDR() { hdrAIsCurrent = !hdrAIsCurrent; }
@@ -93,10 +99,43 @@ struct RenderContext {
     float ssaoBias    = 0.025f;
     float ssaoPower   = 1.5f;
 
-    // 球体マテリアル調整用パラメータ
+    // 球体・床マテリアル調整用パラメータ
     DirectX::XMFLOAT3 sphereAlbedo{ 0.85f, 0.25f, 0.20f };
     float             sphereMetallic  = 0.1f;
     float             sphereRoughness = 0.35f;
+    float             planeRoughness  = 0.25f;
+
+    // SSR 設定
+    float ssrMaxDistance  = 8.0f;
+    float ssrStepSize     = 0.15f;
+    float ssrThickness    = 0.30f;
+    float ssrMaxRoughness = 0.65f;
+    float ssrIntensity    = 1.0f;
+
+    // アウトライン & スクリーンスペース・リムライト設定
+    bool              outlineEnabled         = true;
+    float             outlineThickness       = 1.5f;
+    float             outlineDepthThreshold  = 0.15f;
+    float             outlineNormalThreshold = 0.40f;
+    DirectX::XMFLOAT3 outlineColor{ 0.08f, 0.05f, 0.08f };
+
+    bool              rimEnabled        = true;
+    float             rimOffsetPx       = 3.0f;
+    float             rimDepthThreshold = 0.25f;
+    float             rimIntensity      = 2.0f;
+    DirectX::XMFLOAT3 rimColor{ 1.0f, 0.90f, 0.75f };
+
+    // Bloom & ディフュージョンフィルター設定
+    float bloomThreshold     = 1.0f;
+    float bloomIntensity     = 0.6f;
+    float diffusionIntensity = 0.15f;
+
+    // カラーグレーディング / ビネット / 色収差設定
+    float             gradeContrast       = 1.05f;
+    float             gradeSaturation     = 1.05f;
+    DirectX::XMFLOAT3 gradeTint{ 1.0f, 1.0f, 1.0f };
+    float             vignetteIntensity   = 0.25f;
+    float             chromaticAberration = 0.0025f;
 
     DebugViewMode debugView = DebugViewMode::Final;
 
@@ -126,6 +165,14 @@ struct RenderContext {
         ok &= ssaoBlurred.Create(device, width, height, DXGI_FORMAT_R8_UNORM);
         ok &= hdrA.Create(device, width, height, DXGI_FORMAT_R16G16B16A16_FLOAT);
         ok &= hdrB.Create(device, width, height, DXGI_FORMAT_R16G16B16A16_FLOAT);
+
+        const UINT halfW = (std::max)(1u, width / 2);
+        const UINT halfH = (std::max)(1u, height / 2);
+        const UINT qtrW  = (std::max)(1u, width / 4);
+        const UINT qtrH  = (std::max)(1u, height / 4);
+        ok &= bloomHalf.Create(device, halfW, halfH, DXGI_FORMAT_R16G16B16A16_FLOAT);
+        ok &= bloomQuarterA.Create(device, qtrW, qtrH, DXGI_FORMAT_R16G16B16A16_FLOAT);
+        ok &= bloomQuarterB.Create(device, qtrW, qtrH, DXGI_FORMAT_R16G16B16A16_FLOAT);
         return ok;
     }
 
