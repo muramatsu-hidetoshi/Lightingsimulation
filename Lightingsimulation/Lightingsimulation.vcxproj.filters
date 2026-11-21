@@ -31,6 +31,9 @@
     <Filter Include="src\Passes">
       <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-444455556668}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\Scene">
+      <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-44445555666A}</UniqueIdentifier>
+    </Filter>
     <Filter Include="shaders">
       <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-444455556669}</UniqueIdentifier>
     </Filter>
@@ -49,6 +52,9 @@
       <Filter>src\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="src\Graphics\Mesh.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Graphics\ModelLoader.cpp">
       <Filter>src\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="src\Graphics\IBLResources.cpp">
@@ -77,6 +83,9 @@
     </ClCompile>
     <ClCompile Include="src\Passes\ToneMapPass.cpp">
       <Filter>src\Passes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Scene\Scene.cpp">
+      <Filter>src\Scene</Filter>
     </ClCompile>
     <ClCompile Include="external\imgui\imgui.cpp">
       <Filter>external\imgui</Filter>
@@ -122,6 +131,9 @@
     <ClInclude Include="src\Graphics\Mesh.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="src\Graphics\ModelLoader.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="src\Graphics\LightData.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
@@ -151,6 +163,12 @@
     </ClInclude>
     <ClInclude Include="src\Passes\ToneMapPass.h">
       <Filter>src\Passes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Scene\Components.h">
+      <Filter>src\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Scene\Scene.h">
+      <Filter>src\Scene</Filter>
     </ClInclude>
     <ClInclude Include="external\imgui\imconfig.h">
       <Filter>external\imgui</Filter>

@@ -66,6 +66,7 @@ Mesh Mesh::CreateSphere(ID3D11Device* device, float radius, UINT slices, UINT st
             vert.position = { radius * nx, radius * ny, radius * nz };
             vert.normal   = { nx, ny, nz };
             vert.uv       = { u, v };
+            vert.tangent  = { -std::sin(theta), 0.0f, std::cos(theta), 1.0f };
             vertices.push_back(vert);
         }
     }
@@ -104,10 +105,10 @@ Mesh Mesh::CreatePlane(ID3D11Device* device, float width, float depth) {
     const float hz = depth * 0.5f;
 
     const Vertex vertices[4] = {
-        { { -hx, 0.0f,  hz }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f } },
-        { {  hx, 0.0f,  hz }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f } },
-        { { -hx, 0.0f, -hz }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 1.0f } },
-        { {  hx, 0.0f, -hz }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 1.0f } },
+        { { -hx, 0.0f,  hz }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } },
+        { {  hx, 0.0f,  hz }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } },
+        { { -hx, 0.0f, -hz }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 1.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } },
+        { {  hx, 0.0f, -hz }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 1.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } },
     };
 
     const UINT indices[6] = {
@@ -120,7 +121,30 @@ Mesh Mesh::CreatePlane(ID3D11Device* device, float width, float depth) {
     return mesh;
 }
 
-void Mesh::Draw(ID3D11DeviceContext* context) const {
+Mesh Mesh::CreateFromData(
+    ID3D11Device* device,
+    const std::vector<Vertex>& vertices,
+    const std::vector<UINT>& indices,
+    std::vector<SubMesh> subMeshes,
+    std::vector<ModelMaterial> materials
+) {
+    Mesh mesh;
+    if (!vertices.empty() && !indices.empty()) {
+        if (mesh.CreateBuffers(
+            device,
+            vertices.data(),
+            static_cast<UINT>(vertices.size()),
+            indices.data(),
+            static_cast<UINT>(indices.size())
+        )) {
+            mesh.m_subMeshes = std::move(subMeshes);
+            mesh.m_materials = std::move(materials);
+        }
+    }
+    return mesh;
+}
+
+void Mesh::BindBuffers(ID3D11DeviceContext* context) const {
     if (!context || !IsValid()) {
         return;
     }
@@ -131,5 +155,19 @@ void Mesh::Draw(ID3D11DeviceContext* context) const {
     context->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
     context->IASetIndexBuffer(m_indexBuffer.Get(), DXGI_FORMAT_R32_UINT, 0);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+}
+
+void Mesh::DrawSubMesh(ID3D11DeviceContext* context, const SubMesh& subMesh) const {
+    if (!context || !IsValid() || subMesh.indexCount == 0) {
+        return;
+    }
+    context->DrawIndexed(subMesh.indexCount, subMesh.startIndex, 0);
+}
+
+void Mesh::Draw(ID3D11DeviceContext* context) const {
+    if (!context || !IsValid()) {
+        return;
+    }
+    BindBuffers(context);
     context->DrawIndexed(m_indexCount, 0, 0);
 }

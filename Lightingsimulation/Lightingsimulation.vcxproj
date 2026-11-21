@@ -119,12 +119,14 @@
       <PreprocessorDefinitions>_DEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)external\imgui;$(ProjectDir)external\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)external\imgui;$(ProjectDir)external\imgui\backends;$(ProjectDir)external\assimp\include;$(ProjectDir)external\assimp\build\include;$(ProjectDir)external\stb;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
        <GenerateDebugInformation>true</GenerateDebugInformation>
+       <AdditionalLibraryDirectories>$(ProjectDir)external\assimp\build\lib\Debug;$(ProjectDir)external\assimp\build\contrib\zlib\Debug;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+       <AdditionalDependencies>assimp-vc145-mtd.lib;zlibstaticd.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Manifest>
        <EnableSegmentHeap>true</EnableSegmentHeap>
@@ -157,6 +159,7 @@
     <ClCompile Include="src\Graphics\RenderTarget.cpp" />
     <ClCompile Include="src\Graphics\ShaderHotReload.cpp" />
     <ClCompile Include="src\Graphics\Mesh.cpp" />
+    <ClCompile Include="src\Graphics\ModelLoader.cpp" />
     <ClCompile Include="src\Graphics\IBLResources.cpp" />
     <ClCompile Include="src\Passes\ShadowPass.cpp" />
     <ClCompile Include="src\Passes\GBufferPass.cpp" />
@@ -166,6 +169,7 @@
     <ClCompile Include="src\Passes\EdgeRimPass.cpp" />
     <ClCompile Include="src\Passes\BloomPass.cpp" />
     <ClCompile Include="src\Passes\ToneMapPass.cpp" />
+    <ClCompile Include="src\Scene\Scene.cpp" />
     <ClCompile Include="external\imgui\imgui.cpp" />
     <ClCompile Include="external\imgui\imgui_demo.cpp" />
     <ClCompile Include="external\imgui\imgui_draw.cpp" />
@@ -182,6 +186,7 @@
     <ClInclude Include="src\Graphics\RenderContext.h" />
     <ClInclude Include="src\Graphics\RenderPass.h" />
     <ClInclude Include="src\Graphics\Mesh.h" />
+    <ClInclude Include="src\Graphics\ModelLoader.h" />
     <ClInclude Include="src\Graphics\LightData.h" />
     <ClInclude Include="src\Graphics\IBLResources.h" />
     <ClInclude Include="src\Passes\ShadowPass.h" />
@@ -192,6 +197,8 @@
     <ClInclude Include="src\Passes\EdgeRimPass.h" />
     <ClInclude Include="src\Passes\BloomPass.h" />
     <ClInclude Include="src\Passes\ToneMapPass.h" />
+    <ClInclude Include="src\Scene\Components.h" />
+    <ClInclude Include="src\Scene\Scene.h" />
     <ClInclude Include="external\imgui\imconfig.h" />
     <ClInclude Include="external\imgui\imgui.h" />
     <ClInclude Include="external\imgui\imgui_internal.h" />

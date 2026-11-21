@@ -2,6 +2,7 @@
 #include "../Graphics/RenderContext.h"
 #include "../Graphics/Dx11Helpers.h"
 #include "../Graphics/Mesh.h"
+#include "../Scene/Scene.h"
 #include <cmath>
 
 using namespace DirectX;
@@ -12,9 +13,10 @@ bool ShadowPass::Initialize(ID3D11Device* device) {
     }
 
     constexpr D3D11_INPUT_ELEMENT_DESC inputLayoutDesc[] = {
-        { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(Vertex, position), D3D11_INPUT_PER_VERTEX_DATA, 0 },
-        { "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(Vertex, normal),   D3D11_INPUT_PER_VERTEX_DATA, 0 },
-        { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,    0, offsetof(Vertex, uv),       D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT,    0, offsetof(Vertex, position), D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT,    0, offsetof(Vertex, normal),   D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,       0, offsetof(Vertex, uv),       D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "TANGENT",  0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(Vertex, tangent),  D3D11_INPUT_PER_VERTEX_DATA, 0 },
     };
 
     ID3DBlob* vsBytecode = m_vs.GetBytecode();
@@ -116,8 +118,22 @@ void ShadowPass::Execute(RenderContext& ctx) {
         mesh->Draw(context);
     };
 
-    drawCaster(ctx.sphereMesh, XMMatrixTranslation(0.0f, 0.6f, 0.0f));
-    drawCaster(ctx.planeMesh, XMMatrixIdentity());
+    if (ctx.scene) {
+        for (EntityId id : ctx.scene->GetEntities()) {
+            if (!ctx.scene->IsActiveInHierarchy(id)) {
+                continue;
+            }
+            const auto* mr = ctx.scene->GetMeshRenderer(id);
+            const auto* tr = ctx.scene->GetTransform(id);
+            if (!mr || !tr || !mr->castShadow) {
+                continue;
+            }
+            drawCaster(mr->mesh, XMLoadFloat4x4(&tr->worldMatrix));
+        }
+    } else {
+        drawCaster(ctx.sphereMesh, XMMatrixTranslation(0.0f, 0.6f, 0.0f));
+        drawCaster(ctx.planeMesh, XMMatrixIdentity());
+    }
 
     ctx.ClearBindings();
 }

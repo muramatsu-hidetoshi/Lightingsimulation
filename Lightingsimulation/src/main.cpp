@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <commdlg.h>
 #include <d3d11.h>
 #include <dxgi.h>
 #include <DirectXMath.h>
@@ -16,6 +17,8 @@
 #include "Core/PresetManager.h"
 #include "Graphics/RenderContext.h"
 #include "Graphics/Mesh.h"
+#include "Graphics/ModelLoader.h"
+#include "Scene/Scene.h"
 #include "Passes/ShadowPass.h"
 #include "Passes/GBufferPass.h"
 #include "Passes/SSAOPass.h"
@@ -27,6 +30,7 @@
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
+#pragma comment(lib, "comdlg32.lib")
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -219,12 +223,14 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
     Mesh sphereMesh = Mesh::CreateSphere(g_dx11.device.Get(), 0.6f, 48, 24);
     Mesh planeMesh  = Mesh::CreatePlane(g_dx11.device.Get(), 16.0f, 16.0f);
+    Mesh customMesh;
     if (!sphereMesh.IsValid() || !planeMesh.IsValid()) {
         MessageBoxW(hwnd, L"メッシュの初期化に失敗しました。", L"Error", MB_OK | MB_ICONERROR);
         return -1;
     }
     g_renderCtx.sphereMesh = &sphereMesh;
     g_renderCtx.planeMesh  = &planeMesh;
+    g_renderCtx.customMesh = &customMesh;
 
     ShadowPass   shadowPass;
     GBufferPass  gbufferPass;
@@ -276,7 +282,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     std::vector<std::string> presetFiles    = PresetManager::ListPresetFiles();
     int                      selectedPreset = 0;
     std::string              presetStatus;
+    std::string              loadedModelName = "(Sphere)";
+    std::string              modelError;
     bool                     showBufferPreview = true;
+    bool                     showHierarchy     = true;
 
     XMFLOAT3 cameraTarget{ 0.0f, 0.6f, 0.0f };
     float    cameraYaw      = 0.45f;
@@ -285,34 +294,76 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     float    lightYaw       = -0.6f;
     float    lightPitch     = 0.7f;
 
-    // 初期ライト構成（Directional + Point + Spot）
+    // ミニ ECS シーンの構築
+    Scene g_scene;
+    g_renderCtx.scene = &g_scene;
+
+    const EntityId floorId = g_scene.CreateEntity("Floor");
     {
-        LightData sun{};
-        sun.type        = static_cast<uint32_t>(LightType::Directional);
-        sun.color       = { 1.0f, 0.96f, 0.90f };
-        sun.intensity   = 2.8f;
-        sun.shadowIndex = 0;
-        g_renderCtx.lights.push_back(sun);
-
-        LightData pt{};
-        pt.type      = static_cast<uint32_t>(LightType::Point);
-        pt.position  = { -1.8f, 1.3f, -1.2f };
-        pt.color     = { 1.0f, 0.55f, 0.25f };
-        pt.intensity = 6.0f;
-        pt.range     = 8.0f;
-        g_renderCtx.lights.push_back(pt);
-
-        LightData spot{};
-        spot.type      = static_cast<uint32_t>(LightType::Spot);
-        spot.position  = { 2.0f, 2.5f, 1.8f };
-        spot.direction = { -0.55f, -0.58f, -0.60f };
-        spot.color     = { 0.35f, 0.75f, 1.0f };
-        spot.intensity = 10.0f;
-        spot.range     = 12.0f;
-        spot.innerCos  = std::cos(XMConvertToRadians(18.0f));
-        spot.outerCos  = std::cos(XMConvertToRadians(32.0f));
-        g_renderCtx.lights.push_back(spot);
+        MeshRendererComponent mr{};
+        mr.mesh        = &planeMesh;
+        mr.albedo      = { 0.45f, 0.45f, 0.48f };
+        mr.metallic    = 0.0f;
+        mr.roughness   = g_renderCtx.planeRoughness;
+        mr.materialId  = 0;
+        mr.lightingId  = 0;
+        mr.outlineMask = 0;
+        mr.useChecker  = true;
+        mr.useTextures = false;
+        g_scene.AddMeshRenderer(floorId, mr);
     }
+
+    const EntityId mainObjId = g_scene.CreateEntity("MainObject");
+    {
+        g_scene.SetPosition(mainObjId, { 0.0f, 0.6f, 0.0f });
+        MeshRendererComponent mr{};
+        mr.mesh        = &sphereMesh;
+        mr.albedo      = g_renderCtx.sphereAlbedo;
+        mr.metallic    = g_renderCtx.sphereMetallic;
+        mr.roughness   = g_renderCtx.sphereRoughness;
+        mr.materialId  = 1;
+        mr.lightingId  = 1;
+        mr.outlineMask = 1;
+        mr.useTextures = true;
+        g_scene.AddMeshRenderer(mainObjId, mr);
+    }
+
+    const EntityId sunId = g_scene.CreateEntity("SunLight");
+    {
+        LightComponent lc{};
+        lc.type        = LightType::Directional;
+        lc.color       = { 1.0f, 0.96f, 0.90f };
+        lc.intensity   = 2.8f;
+        lc.shadowIndex = 0;
+        g_scene.AddLight(sunId, lc);
+    }
+
+    {
+        const EntityId ptId = g_scene.CreateEntity("WarmPointLight");
+        g_scene.SetPosition(ptId, { -1.8f, 1.3f, -1.2f });
+        LightComponent lc{};
+        lc.type      = LightType::Point;
+        lc.color     = { 1.0f, 0.55f, 0.25f };
+        lc.intensity = 6.0f;
+        lc.range     = 8.0f;
+        g_scene.AddLight(ptId, lc);
+    }
+
+    {
+        const EntityId spId = g_scene.CreateEntity("CoolSpotLight");
+        g_scene.SetPosition(spId, { 2.0f, 2.5f, 1.8f });
+        g_scene.SetRotationEulerDeg(spId, { 35.0f, -135.0f, 0.0f });
+        LightComponent lc{};
+        lc.type      = LightType::Spot;
+        lc.color     = { 0.35f, 0.75f, 1.0f };
+        lc.intensity = 10.0f;
+        lc.range     = 12.0f;
+        lc.innerDeg  = 18.0f;
+        lc.outerDeg  = 32.0f;
+        g_scene.AddLight(spId, lc);
+    }
+
+    EntityId selectedEntity = mainObjId;
 
     MSG msg{};
     while (msg.message != WM_QUIT) {
@@ -380,14 +431,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
         UpdateCamera(g_renderCtx, cameraTarget, cameraYaw, cameraPitch, cameraDistance);
 
-        g_renderCtx.lightDir = {
-            std::cos(lightPitch) * std::sin(lightYaw),
-            -std::sin(lightPitch),
-            std::cos(lightPitch) * std::cos(lightYaw)
-        };
-        if (!g_renderCtx.lights.empty() && g_renderCtx.lights[0].type == static_cast<uint32_t>(LightType::Directional)) {
-            g_renderCtx.lights[0].direction = g_renderCtx.lightDir;
-        }
+        // SunLight の方向を Yaw/Pitch から同期
+        g_scene.SetRotationEulerDeg(sunId, {
+            XMConvertToDegrees(lightPitch),
+            XMConvertToDegrees(lightYaw),
+            0.0f
+        });
 
         // コントロールパネル
         auto Tip = [](const char* text) {
@@ -403,6 +452,15 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
             edgeRimPass.enabled  = f.edgeRimEnabled;
             bloomPass.enabled    = f.bloomEnabled;
             toneMapPass.exposure = f.exposure;
+
+            if (auto* mr = g_scene.GetMeshRenderer(mainObjId)) {
+                mr->albedo    = g_renderCtx.sphereAlbedo;
+                mr->metallic  = g_renderCtx.sphereMetallic;
+                mr->roughness = g_renderCtx.sphereRoughness;
+            }
+            if (auto* fl = g_scene.GetMeshRenderer(floorId)) {
+                fl->roughness = g_renderCtx.planeRoughness;
+            }
         };
         auto captureFlags = [&]() -> PipelineFlags {
             return {
@@ -417,8 +475,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
         ImGui::Begin("Lighting Simulation");
         ImGui::Text("FPS: %.1f (%.3f ms)", io.Framerate, 1000.0f / (io.Framerate > 0.0f ? io.Framerate : 1.0f));
-        ImGui::Checkbox("Show Buffer Preview", &showBufferPreview);
+        ImGui::Checkbox("Buffer Preview", &showBufferPreview);
         Tip("中間テクスチャ（G-Buffer / Shadow / SSAO / HDR / Bloom）のサムネイル表示を切り替えます");
+        ImGui::SameLine();
+        ImGui::Checkbox("Hierarchy / Inspector", &showHierarchy);
+        Tip("Entity一覧(Hierarchy)とTransform/コンポーネント編集ウィンドウを切り替えます");
         ImGui::Separator();
 
         if (ImGui::CollapsingHeader("Presets", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -506,15 +567,91 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
             }
         }
 
+        if (ImGui::CollapsingHeader("Model (Assimp: OBJ/FBX/glTF)", ImGuiTreeNodeFlags_DefaultOpen)) {
+            auto applyModelTarget = [&]() {
+                if (auto* mr = g_scene.GetMeshRenderer(mainObjId)) {
+                    const bool useCustom = g_renderCtx.useCustomModel && customMesh.IsValid();
+                    mr->mesh = useCustom ? &customMesh : &sphereMesh;
+                    g_scene.SetPosition(mainObjId, useCustom ? XMFLOAT3(0.0f, 0.0f, 0.0f) : XMFLOAT3(0.0f, 0.6f, 0.0f));
+                    const float s = useCustom ? g_renderCtx.modelScale : 1.0f;
+                    g_scene.SetScale(mainObjId, { s, s, s });
+                }
+            };
+
+            if (ImGui::Button("Load Model...")) {
+                wchar_t fileBuf[MAX_PATH] = {};
+                OPENFILENAMEW ofn{};
+                ofn.lStructSize = sizeof(ofn);
+                ofn.hwndOwner   = hwnd;
+                ofn.lpstrFilter = L"3D Models (*.obj;*.fbx;*.gltf;*.glb;*.dae)\0*.obj;*.fbx;*.gltf;*.glb;*.dae\0All Files (*.*)\0*.*\0";
+                ofn.lpstrFile   = fileBuf;
+                ofn.nMaxFile    = MAX_PATH;
+                ofn.Flags       = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+                if (GetOpenFileNameW(&ofn)) {
+                    const std::filesystem::path modelPath(fileBuf);
+                    if (ModelLoader::Load(g_dx11.device.Get(), g_dx11.context.Get(), modelPath, customMesh, modelError)) {
+                        g_renderCtx.useCustomModel = true;
+                        const std::u8string u8Name = modelPath.filename().u8string();
+                        loadedModelName.assign(reinterpret_cast<const char*>(u8Name.c_str()));
+                        applyModelTarget();
+                    }
+                }
+            }
+            Tip("AssimpでFBX / glTF / OBJ / COLLADAを読み込み、AABB正規化して床へ接地させます");
+            ImGui::SameLine();
+            if (customMesh.IsValid()) {
+                if (ImGui::Checkbox("Use Model", &g_renderCtx.useCustomModel)) {
+                    applyModelTarget();
+                }
+                Tip("読み込んだモデルとデフォルト球体を切り替えます");
+            }
+            ImGui::Text("Current: %s (SubMeshes: %zu, Materials: %zu)",
+                g_renderCtx.useCustomModel ? loadedModelName.c_str() : "(Sphere)",
+                customMesh.GetSubMeshes().size(),
+                customMesh.GetMaterials().size());
+            if (g_renderCtx.useCustomModel) {
+                if (ImGui::SliderFloat("Model Scale", &g_renderCtx.modelScale, 0.1f, 5.0f)) {
+                    g_scene.SetScale(mainObjId, { g_renderCtx.modelScale, g_renderCtx.modelScale, g_renderCtx.modelScale });
+                }
+                Tip("読み込んだモデルの表示倍率を調整します");
+                if (auto* mr = g_scene.GetMeshRenderer(mainObjId)) {
+                    if (ImGui::Checkbox("Use Model Textures", &g_renderCtx.useModelTextures)) {
+                        mr->useTextures = g_renderCtx.useModelTextures;
+                    }
+                    Tip("モデル付属のAlbedo/Normal/MetallicRoughnessテクスチャを使用します");
+                    ImGui::SameLine();
+                    if (ImGui::Checkbox("Override PBR", &g_renderCtx.overrideModelPbr)) {
+                        mr->overrideMaterial = g_renderCtx.overrideModelPbr;
+                    }
+                    Tip("ONにすると下のSphere Materialスライダーでテクスチャを上書きできます");
+                }
+            }
+            if (!modelError.empty()) {
+                ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", modelError.c_str());
+            }
+        }
+
         if (ImGui::CollapsingHeader("Sphere Material (PBR)", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::ColorEdit3("Albedo", &g_renderCtx.sphereAlbedo.x);
-            Tip("物体の基本色（Metallic=1.0のときは鏡面反射の色になります）");
-            ImGui::SliderFloat("Metallic", &g_renderCtx.sphereMetallic, 0.0f, 1.0f);
-            Tip("金属度（0: プラスチック等の非金属 / 1: 金属。上げると周囲を反射します）");
-            ImGui::SliderFloat("Roughness", &g_renderCtx.sphereRoughness, 0.04f, 1.0f);
-            Tip("表面の粗さ（小さいほど鏡面ツルツル、大きいほどマットな拡散面）");
-            ImGui::SliderFloat("Floor Roughness", &g_renderCtx.planeRoughness, 0.04f, 1.0f);
-            Tip("床の粗さ（下げるほどSSRによる球体の映り込みがクッキリします）");
+            if (auto* mr = g_scene.GetMeshRenderer(mainObjId)) {
+                if (ImGui::ColorEdit3("Albedo", &g_renderCtx.sphereAlbedo.x)) {
+                    mr->albedo = g_renderCtx.sphereAlbedo;
+                }
+                Tip("物体の基本色（Metallic=1.0のときは鏡面反射の色になります）");
+                if (ImGui::SliderFloat("Metallic", &g_renderCtx.sphereMetallic, 0.0f, 1.0f)) {
+                    mr->metallic = g_renderCtx.sphereMetallic;
+                }
+                Tip("金属度（0: プラスチック等の非金属 / 1: 金属。上げると周囲を反射します）");
+                if (ImGui::SliderFloat("Roughness", &g_renderCtx.sphereRoughness, 0.04f, 1.0f)) {
+                    mr->roughness = g_renderCtx.sphereRoughness;
+                }
+                Tip("表面の粗さ（小さいほど鏡面ツルツル、大きいほどマットな拡散面）");
+            }
+            if (auto* fl = g_scene.GetMeshRenderer(floorId)) {
+                if (ImGui::SliderFloat("Floor Roughness", &g_renderCtx.planeRoughness, 0.04f, 1.0f)) {
+                    fl->roughness = g_renderCtx.planeRoughness;
+                }
+                Tip("床の粗さ（下げるほどSSRによる球体の映り込みがクッキリします）");
+            }
         }
 
         if (ImGui::CollapsingHeader("2.5D Cel-Look Fusion", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -550,66 +687,38 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         }
 
         if (ImGui::CollapsingHeader("Lights (StructuredBuffer)", ImGuiTreeNodeFlags_DefaultOpen)) {
-            if (g_renderCtx.lights.size() < LightingPass::kMaxLights) {
-                if (ImGui::Button("+ Point Light")) {
-                    LightData pt{};
-                    pt.type      = static_cast<uint32_t>(LightType::Point);
-                    pt.position  = { 1.5f, 1.5f, -1.5f };
-                    pt.color     = { 1.0f, 0.9f, 0.7f };
-                    pt.intensity = 5.0f;
-                    pt.range     = 8.0f;
-                    g_renderCtx.lights.push_back(pt);
-                }
-                ImGui::SameLine();
-                if (ImGui::Button("+ Spot Light")) {
-                    LightData sp{};
-                    sp.type      = static_cast<uint32_t>(LightType::Spot);
-                    sp.position  = { -2.0f, 2.5f, 1.5f };
-                    sp.direction = { 0.55f, -0.58f, -0.60f };
-                    sp.color     = { 0.8f, 0.9f, 1.0f };
-                    sp.intensity = 8.0f;
-                    sp.range     = 12.0f;
-                    sp.innerCos  = std::cos(XMConvertToRadians(18.0f));
-                    sp.outerCos  = std::cos(XMConvertToRadians(32.0f));
-                    g_renderCtx.lights.push_back(sp);
-                }
+            if (ImGui::Button("+ Point Light")) {
+                const EntityId ptId = g_scene.CreateEntity("PointLight");
+                g_scene.SetPosition(ptId, { 1.5f, 1.5f, -1.5f });
+                LightComponent lc{};
+                lc.type      = LightType::Point;
+                lc.color     = { 1.0f, 0.9f, 0.7f };
+                lc.intensity = 5.0f;
+                lc.range     = 8.0f;
+                g_scene.AddLight(ptId, lc);
+                selectedEntity = ptId;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("+ Spot Light")) {
+                const EntityId spId = g_scene.CreateEntity("SpotLight");
+                g_scene.SetPosition(spId, { -2.0f, 2.5f, 1.5f });
+                g_scene.SetRotationEulerDeg(spId, { 35.0f, 135.0f, 0.0f });
+                LightComponent lc{};
+                lc.type      = LightType::Spot;
+                lc.color     = { 0.8f, 0.9f, 1.0f };
+                lc.intensity = 8.0f;
+                lc.range     = 12.0f;
+                g_scene.AddLight(spId, lc);
+                selectedEntity = spId;
             }
 
-            const char* typeNames[] = { "Directional", "Point", "Spot" };
-            int removeIdx = -1;
-            for (size_t i = 0; i < g_renderCtx.lights.size(); ++i) {
-                LightData& l = g_renderCtx.lights[i];
-                ImGui::PushID(static_cast<int>(i));
-                const char* label = (l.type < 3) ? typeNames[l.type] : "Light";
-                if (ImGui::TreeNodeEx("Light", i == 0 ? ImGuiTreeNodeFlags_DefaultOpen : 0, "Light %zu (%s)", i, label)) {
-                    if (i == 0 && l.type == static_cast<uint32_t>(LightType::Directional)) {
-                        ImGui::SliderFloat("Yaw", &lightYaw, -XM_PI, XM_PI);
-                        ImGui::SliderFloat("Pitch", &lightPitch, 0.05f, XM_PIDIV2 - 0.05f);
-                    } else {
-                        int typeIdx = static_cast<int>(l.type);
-                        if (ImGui::Combo("Type", &typeIdx, typeNames, 3)) {
-                            l.type = static_cast<uint32_t>(typeIdx);
-                        }
-                        if (l.type != static_cast<uint32_t>(LightType::Directional)) {
-                            ImGui::DragFloat3("Position", &l.position.x, 0.05f);
-                            ImGui::SliderFloat("Range", &l.range, 0.5f, 30.0f);
-                        }
-                        if (l.type != static_cast<uint32_t>(LightType::Point)) {
-                            ImGui::DragFloat3("Direction", &l.direction.x, 0.02f, -1.0f, 1.0f);
-                        }
-                    }
-                    ImGui::ColorEdit3("Color", &l.color.x);
-                    ImGui::SliderFloat("Intensity", &l.intensity, 0.0f, 20.0f);
-                    if (i > 0 && ImGui::Button("Remove")) {
-                        removeIdx = static_cast<int>(i);
-                    }
-                    ImGui::TreePop();
-                }
-                ImGui::PopID();
+            if (auto* sunLc = g_scene.GetLight(sunId)) {
+                ImGui::SliderFloat("Sun Yaw", &lightYaw, -XM_PI, XM_PI);
+                ImGui::SliderFloat("Sun Pitch", &lightPitch, 0.05f, XM_PIDIV2 - 0.05f);
+                ImGui::ColorEdit3("Sun Color", &sunLc->color.x);
+                ImGui::SliderFloat("Sun Intensity", &sunLc->intensity, 0.0f, 20.0f);
             }
-            if (removeIdx >= 0) {
-                g_renderCtx.lights.erase(g_renderCtx.lights.begin() + removeIdx);
-            }
+            ImGui::TextDisabled("各ライトの詳細は Hierarchy / Inspector で編集できます");
         }
 
         if (ImGui::CollapsingHeader("Shadow", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -761,7 +870,97 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
             ImGui::End();
         }
 
+        // Scene Hierarchy & Inspector ウィンドウ
+        if (showHierarchy) {
+            ImGui::Begin("Scene Hierarchy & Inspector", &showHierarchy);
+            ImGui::Text("Entities");
+            ImGui::BeginChild("EntityList", ImVec2(0, 140), true);
+            for (EntityId id : g_scene.GetEntities()) {
+                auto* h = g_scene.GetHierarchy(id);
+                if (!h) {
+                    continue;
+                }
+                ImGui::PushID(static_cast<int>(id));
+                ImGui::Checkbox("##active", &h->active);
+                ImGui::SameLine();
+                const bool isSelected = (selectedEntity == id);
+                if (ImGui::Selectable(h->name.c_str(), isSelected)) {
+                    selectedEntity = id;
+                }
+                ImGui::PopID();
+            }
+            ImGui::EndChild();
+
+            if (g_scene.IsValid(selectedEntity)) {
+                auto* h  = g_scene.GetHierarchy(selectedEntity);
+                auto* tr = g_scene.GetTransform(selectedEntity);
+                ImGui::Separator();
+                ImGui::Text("Inspector: %s (ID: %u)", h ? h->name.c_str() : "?", selectedEntity);
+
+                if (tr && ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
+                    XMFLOAT3 pos   = tr->position;
+                    XMFLOAT3 euler = tr->rotationEulerDeg;
+                    XMFLOAT3 scl   = tr->scale;
+
+                    if (ImGui::DragFloat3("Position", &pos.x, 0.05f)) {
+                        g_scene.SetPosition(selectedEntity, pos);
+                    }
+                    if (ImGui::DragFloat3("Rotation (Deg)", &euler.x, 1.0f)) {
+                        g_scene.SetRotationEulerDeg(selectedEntity, euler);
+                    }
+                    if (ImGui::DragFloat3("Scale", &scl.x, 0.05f, 0.001f, 20.0f)) {
+                        g_scene.SetScale(selectedEntity, scl);
+                    }
+                    Tip("非一様スケール時も WorldInvTranspose により法線が正しく保たれます");
+                    if (ImGui::Button("Reset Transform")) {
+                        g_scene.SetPosition(selectedEntity, { 0.0f, 0.0f, 0.0f });
+                        g_scene.SetRotationEulerDeg(selectedEntity, { 0.0f, 0.0f, 0.0f });
+                        g_scene.SetScale(selectedEntity, { 1.0f, 1.0f, 1.0f });
+                    }
+                }
+
+                if (auto* mr = g_scene.GetMeshRenderer(selectedEntity)) {
+                    if (ImGui::CollapsingHeader("MeshRenderer", ImGuiTreeNodeFlags_DefaultOpen)) {
+                        ImGui::ColorEdit3("MR Albedo", &mr->albedo.x);
+                        ImGui::SliderFloat("MR Metallic", &mr->metallic, 0.0f, 1.0f);
+                        ImGui::SliderFloat("MR Roughness", &mr->roughness, 0.04f, 1.0f);
+                        ImGui::Checkbox("Cast Shadow", &mr->castShadow);
+                        ImGui::Checkbox("Use Textures", &mr->useTextures);
+                        ImGui::Checkbox("Override Material", &mr->overrideMaterial);
+                    }
+                }
+
+                if (auto* lc = g_scene.GetLight(selectedEntity)) {
+                    if (ImGui::CollapsingHeader("LightComponent", ImGuiTreeNodeFlags_DefaultOpen)) {
+                        const char* typeNames[] = { "Directional", "Point", "Spot" };
+                        int typeIdx = static_cast<int>(lc->type);
+                        if (ImGui::Combo("Light Type", &typeIdx, typeNames, 3)) {
+                            lc->type = static_cast<LightType>(typeIdx);
+                        }
+                        ImGui::ColorEdit3("Light Color", &lc->color.x);
+                        ImGui::SliderFloat("Light Intensity", &lc->intensity, 0.0f, 20.0f);
+                        if (lc->type != LightType::Directional) {
+                            ImGui::SliderFloat("Light Range", &lc->range, 0.5f, 30.0f);
+                        }
+                        if (lc->type == LightType::Spot) {
+                            ImGui::SliderFloat("Inner Deg", &lc->innerDeg, 1.0f, 80.0f);
+                            ImGui::SliderFloat("Outer Deg", &lc->outerDeg, 2.0f, 89.0f);
+                        }
+                        if (selectedEntity != sunId && ImGui::Button("Delete Entity")) {
+                            g_scene.DestroyEntity(selectedEntity);
+                            selectedEntity = mainObjId;
+                        }
+                    }
+                }
+            }
+            ImGui::End();
+        }
+
         ImGui::Render();
+
+        // シーン Transform 更新 & ライト同期
+        g_scene.UpdateTransforms();
+        g_scene.SyncLightsToContext(g_renderCtx);
 
         // パイプライン実行
         shadowPass.Execute(g_renderCtx);

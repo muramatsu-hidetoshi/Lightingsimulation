@@ -6,9 +6,10 @@
 #include <array>
 #include "../Graphics/RenderPass.h"
 #include "../Graphics/ShaderHotReload.h"
-#include "../Graphics/Mesh.h"
 
-/// 球体と床を G-Buffer (MRT 3枚 + Depth) へ描画するパス。
+class Mesh;
+
+/// モデル・球体・床を G-Buffer (MRT 3枚 + Depth) へ描画するパス。
 class GBufferPass final : public RenderPass {
 public:
     bool Initialize(ID3D11Device* device);
@@ -28,34 +29,42 @@ private:
 
     struct alignas(16) PerObjectCB {
         DirectX::XMFLOAT4X4 world;
+        DirectX::XMFLOAT4X4 worldInvTranspose;
         DirectX::XMFLOAT4   albedoMetallic;
         float               roughness;
         UINT                materialId;
         UINT                lightingId;
         UINT                outlineMask;
         UINT                useChecker;
-        DirectX::XMFLOAT3   pad;
+        UINT                useTextures;
+        DirectX::XMFLOAT2   pad;
     };
 
-    void DrawMesh(
+    bool CreateDefaultTextures(ID3D11Device* device);
+
+    void SetPerObjectConstants(
         ID3D11DeviceContext* context,
-        const Mesh& mesh,
-        const DirectX::XMMATRIX& world,
+        const DirectX::XMFLOAT4X4& world,
+        const DirectX::XMFLOAT4X4& worldInvTranspose,
         const DirectX::XMFLOAT3& albedo,
         float metallic,
         float roughness,
         UINT materialId,
         UINT lightingId,
         UINT outlineMask,
-        bool useChecker
+        bool useChecker,
+        bool useTextures
     );
 
     ShaderHotReload m_vs;
     ShaderHotReload m_ps;
 
-    Microsoft::WRL::ComPtr<ID3D11InputLayout>       m_inputLayout;
-    Microsoft::WRL::ComPtr<ID3D11Buffer>            m_perFrameCB;
-    Microsoft::WRL::ComPtr<ID3D11Buffer>            m_perObjectCB;
-    Microsoft::WRL::ComPtr<ID3D11RasterizerState>   m_rasterizerState;
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> m_depthStencilState;
+    Microsoft::WRL::ComPtr<ID3D11InputLayout>        m_inputLayout;
+    Microsoft::WRL::ComPtr<ID3D11Buffer>             m_perFrameCB;
+    Microsoft::WRL::ComPtr<ID3D11Buffer>             m_perObjectCB;
+    Microsoft::WRL::ComPtr<ID3D11RasterizerState>    m_rasterizerState;
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilState>  m_depthStencilState;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState>       m_linearWrapSampler;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_whiteSrv;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_flatNormalSrv;
 };

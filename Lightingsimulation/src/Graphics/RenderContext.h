@@ -9,6 +9,7 @@
 #include "LightData.h"
 
 class Mesh;
+class Scene;
 
 /// デバッグ用のG-Buffer / 中間バッファ表示モード
 enum class DebugViewMode : int {
@@ -44,9 +45,17 @@ struct RenderContext {
     ColorTarget ssaoRaw;
     ColorTarget ssaoBlurred;
 
+    // シーン参照 (ミニ ECS)
+    Scene* scene = nullptr;
+
     // シーンメッシュ参照（ShadowPass と GBufferPass で共有）
-    const Mesh* sphereMesh = nullptr;
-    const Mesh* planeMesh  = nullptr;
+    const Mesh* sphereMesh       = nullptr;
+    const Mesh* planeMesh        = nullptr;
+    const Mesh* customMesh       = nullptr;
+    bool        useCustomModel   = false;
+    bool        useModelTextures = true;
+    bool        overrideModelPbr = false;
+    float       modelScale       = 1.0f;
 
     // HDR Ping-Pong バッファ
     ColorTarget hdrA;                // R16G16B16A16_FLOAT
