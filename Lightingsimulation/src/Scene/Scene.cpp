@@ -1,4 +1,5 @@
 #include "Scene.h"
+#include "../Graphics/Material.h"
 #include "../Graphics/RenderContext.h"
 #include <algorithm>
 #include <cmath>
@@ -57,6 +58,61 @@ EntityId Scene::CreateEntity(const std::string& name) {
     h.name = name;
     m_hierarchies.emplace(id, std::move(h));
     return id;
+}
+
+EntityId Scene::DuplicateEntity(EntityId sourceId) {
+    if (!IsValid(sourceId)) {
+        return kInvalidEntity;
+    }
+    const auto* srcH = GetHierarchy(sourceId);
+    const EntityId parentId = srcH ? srcH->parent : kInvalidEntity;
+    const EntityId copyRoot = DuplicateEntityRecursive(sourceId, parentId);
+    if (auto* copyH = GetHierarchy(copyRoot)) {
+        copyH->name += " (Copy)";
+    }
+    if (auto* copyTr = GetTransform(copyRoot)) {
+        XMFLOAT3 pos = copyTr->position;
+        pos.x += 1.2f;
+        SetPosition(copyRoot, pos);
+    }
+    return copyRoot;
+}
+
+EntityId Scene::DuplicateEntityRecursive(EntityId sourceId, EntityId newParent) {
+    const auto* srcH = GetHierarchy(sourceId);
+    if (!srcH) {
+        return kInvalidEntity;
+    }
+
+    const EntityId newId = CreateEntity(srcH->name);
+    if (auto* newH = GetHierarchy(newId)) {
+        newH->active = srcH->active;
+    }
+    SetParent(newId, newParent);
+
+    if (const auto* srcTr = GetTransform(sourceId)) {
+        SetPosition(newId, srcTr->position);
+        SetRotationQuat(newId, srcTr->rotationQuat);
+        SetScale(newId, srcTr->scale);
+    }
+    if (const auto* srcMr = GetMeshRenderer(sourceId)) {
+        MeshRendererComponent mrCopy = *srcMr;
+        for (auto& mat : mrCopy.materials) {
+            if (mat) {
+                mat = mat->Clone(mat->name);
+            }
+        }
+        AddMeshRenderer(newId, mrCopy);
+    }
+    if (const auto* srcLc = GetLight(sourceId)) {
+        AddLight(newId, *srcLc);
+    }
+
+    const auto childrenCopy = srcH->children;
+    for (EntityId child : childrenCopy) {
+        DuplicateEntityRecursive(child, newId);
+    }
+    return newId;
 }
 
 void Scene::DestroyEntity(EntityId id) {

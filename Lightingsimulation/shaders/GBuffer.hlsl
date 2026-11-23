@@ -6,13 +6,15 @@ cbuffer PerObject : register(b1) {
     float4x4 gWorld;
     float4x4 gWorldInvTranspose;
     float4   gAlbedoMetallic; // RGB: Albedo (Linear), A: Metallic
+    float4   gUvTransform;    // xy: Scale, zw: Offset
     float    gRoughness;
     uint     gMaterialId;
     uint     gLightingId;
     uint     gOutlineMask;
     uint     gUseChecker;
     uint     gUseTextures;
-    float2   gPad;
+    float    gHologramDither;
+    uint     gMaterialIndex;
 };
 
 Texture2D<float4> gAlbedoTex            : register(t0);
@@ -56,19 +58,49 @@ struct PSOutput {
 PSOutput PSMain(VSOutput input) {
     PSOutput output;
 
+    // Hologram (MaterialID == 4): スクリーン空間 4x4 Bayer ディザ透過
+    if (gMaterialId == 4u && gHologramDither > 0.001) {
+        static const float bayer4x4[16] = {
+             0.0 / 16.0,  8.0 / 16.0,  2.0 / 16.0, 10.0 / 16.0,
+            12.0 / 16.0,  4.0 / 16.0, 14.0 / 16.0,  6.0 / 16.0,
+             3.0 / 16.0, 11.0 / 16.0,  1.0 / 16.0,  9.0 / 16.0,
+            15.0 / 16.0,  7.0 / 16.0, 13.0 / 16.0,  5.0 / 16.0
+        };
+        uint2 p = uint2(input.position.xy) & 3u;
+        float threshold = bayer4x4[p.y * 4u + p.x];
+        if (gHologramDither > threshold) {
+            clip(-1);
+        }
+    }
+
     float3 albedo    = gAlbedoMetallic.rgb;
     float  metallic  = gAlbedoMetallic.a;
     float  roughness = gRoughness;
     float3 N         = normalize(input.worldNormal);
 
-    if (gUseTextures != 0) {
-        albedo *= gAlbedoTex.Sample(gLinearWrap, input.uv).rgb;
+    // Flat / Faceted (MaterialID == 6): 微分から幾何学的な面法線を算出
+    if (gMaterialId == 6u) {
+        float3 dpdx = ddx(input.worldPos);
+        float3 dpdy = ddy(input.worldPos);
+        float3 faceN = normalize(cross(dpdy, dpdx));
+        if (dot(faceN, N) < 0.0) {
+            faceN = -faceN;
+        }
+        N = faceN;
+    }
 
-        float4 mr = gMetallicRoughnessTex.Sample(gLinearWrap, input.uv);
+    if (gUseTextures == 2) {
+        float2 uv = input.uv * gUvTransform.xy + gUvTransform.zw;
+        albedo = float3(frac(uv), 0.0);
+    } else if (gUseTextures != 0) {
+        float2 uv = input.uv * gUvTransform.xy + gUvTransform.zw;
+        albedo *= gAlbedoTex.Sample(gLinearWrap, uv).rgb;
+
+        float4 mr = gMetallicRoughnessTex.Sample(gLinearWrap, uv);
         roughness *= mr.g; // glTF 2.0 規約: G = Roughness
         metallic  *= mr.b; // glTF 2.0 規約: B = Metallic
 
-        float3 tangentSample = gNormalTex.Sample(gLinearWrap, input.uv).xyz * 2.0 - 1.0;
+        float3 tangentSample = gNormalTex.Sample(gLinearWrap, uv).xyz * 2.0 - 1.0;
         float3 T = normalize(input.worldTangent.xyz - N * dot(N, input.worldTangent.xyz));
         float3 B = cross(N, T) * input.worldTangent.w;
         N = normalize(T * tangentSample.x + B * tangentSample.y + N * tangentSample.z);
@@ -82,6 +114,6 @@ PSOutput PSMain(VSOutput input) {
 
     output.rt0 = float4(albedo, saturate(metallic));
     output.rt1 = float4(N, clamp(roughness, 0.04, 1.0));
-    output.rt2 = uint4(gMaterialId, gLightingId, gOutlineMask, 0);
+    output.rt2 = uint4(gMaterialId, gLightingId, gOutlineMask, gMaterialIndex);
     return output;
 }

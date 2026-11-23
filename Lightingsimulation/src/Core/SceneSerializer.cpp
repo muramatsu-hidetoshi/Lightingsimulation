@@ -1,0 +1,395 @@
+#include "SceneSerializer.h"
+#include "AssetDatabase.h"
+#include "JsonUtil.h"
+#include "../Graphics/Material.h"
+#include "../Graphics/Mesh.h"
+#include "../Graphics/ModelLoader.h"
+#include "../Graphics/RenderContext.h"
+#include "../Passes/BloomPass.h"
+#include "../Passes/EdgeRimPass.h"
+#include "../Passes/ShadowPass.h"
+#include "../Passes/SSAOPass.h"
+#include "../Passes/SSRPass.h"
+#include "../Passes/ToneMapPass.h"
+#include "../Scene/Scene.h"
+#include "../UI/EditorState.h"
+#include <unordered_map>
+
+using namespace DirectX;
+
+namespace {
+
+nlohmann::json SerializeRenderSettings(const RenderContext& ctx, const PipelinePasses& passes) {
+    return nlohmann::json{
+        { "shadowEnabled",       passes.shadow ? passes.shadow->enabled : true },
+        { "ssaoEnabled",         passes.ssao ? passes.ssao->enabled : true },
+        { "ssrEnabled",          passes.ssr ? passes.ssr->enabled : true },
+        { "edgeRimEnabled",      passes.edgeRim ? passes.edgeRim->enabled : true },
+        { "bloomEnabled",        passes.bloom ? passes.bloom->enabled : true },
+        { "exposure",            passes.toneMap ? passes.toneMap->exposure : 1.0f },
+        { "debugView",           static_cast<int>(ctx.debugView) },
+        { "iblIntensity",        ctx.iblIntensity },
+        { "drawSkybox",          ctx.drawSkybox },
+        { "toonBlend",           ctx.toonBlend },
+        { "toonThreshold",       ctx.toonThreshold },
+        { "toonSoftness",        ctx.toonSoftness },
+        { "toonShadowFloor",     ctx.toonShadowFloor },
+        { "toonIndirectSat",     ctx.toonIndirectSat },
+        { "charaLightPitchScale",ctx.charaLightPitchScale },
+        { "toonShadowTint",      ctx.toonShadowTint },
+        { "shadowBias",          ctx.shadowBias },
+        { "shadowNormalBias",    ctx.shadowNormalBias },
+        { "shadowPcf",           ctx.shadowPcf },
+        { "ssaoRadius",          ctx.ssaoRadius },
+        { "ssaoBias",            ctx.ssaoBias },
+        { "ssaoPower",           ctx.ssaoPower },
+        { "ssrMaxDistance",      ctx.ssrMaxDistance },
+        { "ssrStepSize",         ctx.ssrStepSize },
+        { "ssrThickness",        ctx.ssrThickness },
+        { "ssrMaxRoughness",     ctx.ssrMaxRoughness },
+        { "ssrIntensity",        ctx.ssrIntensity },
+        { "outlineEnabled",      ctx.outlineEnabled },
+        { "outlineThickness",    ctx.outlineThickness },
+        { "outlineDepthThresh",  ctx.outlineDepthThreshold },
+        { "outlineNormalThresh", ctx.outlineNormalThreshold },
+        { "outlineColor",        ctx.outlineColor },
+        { "rimEnabled",          ctx.rimEnabled },
+        { "rimOffsetPx",         ctx.rimOffsetPx },
+        { "rimDepthThresh",      ctx.rimDepthThreshold },
+        { "rimIntensity",        ctx.rimIntensity },
+        { "rimColor",            ctx.rimColor },
+        { "bloomThreshold",      ctx.bloomThreshold },
+        { "bloomIntensity",      ctx.bloomIntensity },
+        { "diffusionIntensity",  ctx.diffusionIntensity },
+        { "gradeContrast",       ctx.gradeContrast },
+        { "gradeSaturation",     ctx.gradeSaturation },
+        { "gradeTint",           ctx.gradeTint },
+        { "vignetteIntensity",   ctx.vignetteIntensity },
+        { "chromaticAberration", ctx.chromaticAberration },
+    };
+}
+
+void DeserializeRenderSettings(const nlohmann::json& j, RenderContext& ctx, const PipelinePasses& passes) {
+    if (!j.is_object()) {
+        return;
+    }
+    if (passes.shadow)  passes.shadow->enabled   = JsonUtil::GetOr<bool>(j, "shadowEnabled", passes.shadow->enabled);
+    if (passes.ssao)    passes.ssao->enabled     = JsonUtil::GetOr<bool>(j, "ssaoEnabled", passes.ssao->enabled);
+    if (passes.ssr)     passes.ssr->enabled      = JsonUtil::GetOr<bool>(j, "ssrEnabled", passes.ssr->enabled);
+    if (passes.edgeRim) passes.edgeRim->enabled  = JsonUtil::GetOr<bool>(j, "edgeRimEnabled", passes.edgeRim->enabled);
+    if (passes.bloom)   passes.bloom->enabled    = JsonUtil::GetOr<bool>(j, "bloomEnabled", passes.bloom->enabled);
+    if (passes.toneMap) passes.toneMap->exposure = JsonUtil::GetOr<float>(j, "exposure", passes.toneMap->exposure);
+
+    ctx.debugView            = static_cast<DebugViewMode>(JsonUtil::GetOr<int>(j, "debugView", static_cast<int>(ctx.debugView)));
+    ctx.iblIntensity         = JsonUtil::GetOr<float>(j, "iblIntensity", ctx.iblIntensity);
+    ctx.drawSkybox           = JsonUtil::GetOr<bool>(j, "drawSkybox", ctx.drawSkybox);
+    ctx.toonBlend            = JsonUtil::GetOr<float>(j, "toonBlend", ctx.toonBlend);
+    ctx.toonThreshold        = JsonUtil::GetOr<float>(j, "toonThreshold", ctx.toonThreshold);
+    ctx.toonSoftness         = JsonUtil::GetOr<float>(j, "toonSoftness", ctx.toonSoftness);
+    ctx.toonShadowFloor      = JsonUtil::GetOr<float>(j, "toonShadowFloor", ctx.toonShadowFloor);
+    ctx.toonIndirectSat      = JsonUtil::GetOr<float>(j, "toonIndirectSat", ctx.toonIndirectSat);
+    ctx.charaLightPitchScale = JsonUtil::GetOr<float>(j, "charaLightPitchScale", ctx.charaLightPitchScale);
+    ctx.toonShadowTint       = JsonUtil::GetOr<XMFLOAT3>(j, "toonShadowTint", ctx.toonShadowTint);
+    ctx.shadowBias           = JsonUtil::GetOr<float>(j, "shadowBias", ctx.shadowBias);
+    ctx.shadowNormalBias     = JsonUtil::GetOr<float>(j, "shadowNormalBias", ctx.shadowNormalBias);
+    ctx.shadowPcf            = JsonUtil::GetOr<bool>(j, "shadowPcf", ctx.shadowPcf);
+    ctx.ssaoRadius           = JsonUtil::GetOr<float>(j, "ssaoRadius", ctx.ssaoRadius);
+    ctx.ssaoBias             = JsonUtil::GetOr<float>(j, "ssaoBias", ctx.ssaoBias);
+    ctx.ssaoPower            = JsonUtil::GetOr<float>(j, "ssaoPower", ctx.ssaoPower);
+    ctx.ssrMaxDistance       = JsonUtil::GetOr<float>(j, "ssrMaxDistance", ctx.ssrMaxDistance);
+    ctx.ssrStepSize          = JsonUtil::GetOr<float>(j, "ssrStepSize", ctx.ssrStepSize);
+    ctx.ssrThickness         = JsonUtil::GetOr<float>(j, "ssrThickness", ctx.ssrThickness);
+    ctx.ssrMaxRoughness      = JsonUtil::GetOr<float>(j, "ssrMaxRoughness", ctx.ssrMaxRoughness);
+    ctx.ssrIntensity         = JsonUtil::GetOr<float>(j, "ssrIntensity", ctx.ssrIntensity);
+    ctx.outlineEnabled       = JsonUtil::GetOr<bool>(j, "outlineEnabled", ctx.outlineEnabled);
+    ctx.outlineThickness     = JsonUtil::GetOr<float>(j, "outlineThickness", ctx.outlineThickness);
+    ctx.outlineDepthThreshold  = JsonUtil::GetOr<float>(j, "outlineDepthThresh", ctx.outlineDepthThreshold);
+    ctx.outlineNormalThreshold = JsonUtil::GetOr<float>(j, "outlineNormalThresh", ctx.outlineNormalThreshold);
+    ctx.outlineColor         = JsonUtil::GetOr<XMFLOAT3>(j, "outlineColor", ctx.outlineColor);
+    ctx.rimEnabled           = JsonUtil::GetOr<bool>(j, "rimEnabled", ctx.rimEnabled);
+    ctx.rimOffsetPx          = JsonUtil::GetOr<float>(j, "rimOffsetPx", ctx.rimOffsetPx);
+    ctx.rimDepthThreshold    = JsonUtil::GetOr<float>(j, "rimDepthThresh", ctx.rimDepthThreshold);
+    ctx.rimIntensity         = JsonUtil::GetOr<float>(j, "rimIntensity", ctx.rimIntensity);
+    ctx.rimColor             = JsonUtil::GetOr<XMFLOAT3>(j, "rimColor", ctx.rimColor);
+    ctx.bloomThreshold       = JsonUtil::GetOr<float>(j, "bloomThreshold", ctx.bloomThreshold);
+    ctx.bloomIntensity       = JsonUtil::GetOr<float>(j, "bloomIntensity", ctx.bloomIntensity);
+    ctx.diffusionIntensity   = JsonUtil::GetOr<float>(j, "diffusionIntensity", ctx.diffusionIntensity);
+    ctx.gradeContrast        = JsonUtil::GetOr<float>(j, "gradeContrast", ctx.gradeContrast);
+    ctx.gradeSaturation      = JsonUtil::GetOr<float>(j, "gradeSaturation", ctx.gradeSaturation);
+    ctx.gradeTint            = JsonUtil::GetOr<XMFLOAT3>(j, "gradeTint", ctx.gradeTint);
+    ctx.vignetteIntensity    = JsonUtil::GetOr<float>(j, "vignetteIntensity", ctx.vignetteIntensity);
+    ctx.chromaticAberration  = JsonUtil::GetOr<float>(j, "chromaticAberration", ctx.chromaticAberration);
+}
+
+} // namespace
+
+bool SceneSerializer::SaveScene(
+    const std::filesystem::path& filePath,
+    const Scene& scene,
+    const RenderContext& ctx,
+    const PipelinePasses& passes,
+    const EditorState& state,
+    std::string& outError
+) {
+    nlohmann::json root;
+    root["version"] = 1;
+
+    root["editor"] = nlohmann::json{
+        { "cameraTarget",   state.cameraTarget },
+        { "cameraYaw",      state.cameraYaw },
+        { "cameraPitch",    state.cameraPitch },
+        { "cameraDistance", state.cameraDistance },
+        { "lightYaw",       state.lightYaw },
+        { "lightPitch",     state.lightPitch },
+        { "floorId",        state.floorId },
+        { "mainObjId",      state.mainObjId },
+        { "sunId",          state.sunId },
+    };
+
+    root["renderSettings"] = SerializeRenderSettings(ctx, passes);
+
+    nlohmann::json entitiesJson = nlohmann::json::array();
+    for (EntityId id : scene.GetEntities()) {
+        nlohmann::json ent;
+        ent["id"] = id;
+
+        if (const auto* h = scene.GetHierarchy(id)) {
+            ent["hierarchy"] = nlohmann::json{
+                { "name",   h->name },
+                { "active", h->active },
+                { "parent", h->parent },
+            };
+        }
+
+        if (const auto* tr = scene.GetTransform(id)) {
+            ent["transform"] = nlohmann::json{
+                { "position",         tr->position },
+                { "rotationEulerDeg", tr->rotationEulerDeg },
+                { "scale",            tr->scale },
+            };
+        }
+
+        if (const auto* mr = scene.GetMeshRenderer(id)) {
+            nlohmann::json mrJson{
+                { "meshSource",         static_cast<uint32_t>(mr->meshSource) },
+                { "modelGuid",          mr->modelGuid },
+                { "modelMeshIndex",     mr->modelMeshIndex },
+                { "overrideAlbedoGuid", mr->overrideAlbedoGuid },
+                { "albedo",             mr->albedo },
+                { "metallic",           mr->metallic },
+                { "roughness",          mr->roughness },
+                { "materialId",         mr->materialId },
+                { "lightingId",         mr->lightingId },
+                { "outlineMask",        mr->outlineMask },
+                { "useChecker",         mr->useChecker },
+                { "useTextures",        mr->useTextures },
+                { "castShadow",         mr->castShadow },
+            };
+
+            nlohmann::json matsJson = nlohmann::json::array();
+            for (const auto& mat : mr->materials) {
+                if (mat) {
+                    matsJson.push_back(mat->ToJson());
+                }
+            }
+            mrJson["materials"] = std::move(matsJson);
+            ent["meshRenderer"] = std::move(mrJson);
+        }
+
+        if (const auto* lc = scene.GetLight(id)) {
+            ent["light"] = nlohmann::json{
+                { "type",         static_cast<uint32_t>(lc->type) },
+                { "color",        lc->color },
+                { "intensity",    lc->intensity },
+                { "range",        lc->range },
+                { "innerDeg",     lc->innerDeg },
+                { "outerDeg",     lc->outerDeg },
+                { "shadowIndex",  lc->shadowIndex },
+                { "lightingMask", lc->lightingMask },
+            };
+        }
+
+        entitiesJson.push_back(std::move(ent));
+    }
+
+    root["entities"] = std::move(entitiesJson);
+
+    if (!JsonUtil::SaveToFile(filePath, root)) {
+        outError = "Failed to write scene JSON file.";
+        return false;
+    }
+    if (state.assetDb) {
+        state.assetDb->Refresh();
+    }
+    outError.clear();
+    return true;
+}
+
+bool SceneSerializer::LoadScene(
+    const std::filesystem::path& filePath,
+    Scene& scene,
+    RenderContext& ctx,
+    const PipelinePasses& passes,
+    EditorState& state,
+    std::string& outError
+) {
+    nlohmann::json root;
+    if (!JsonUtil::LoadFromFile(filePath, root) || !root.is_object()) {
+        outError = "Failed to load or parse scene JSON.";
+        return false;
+    }
+
+    if (!root.contains("entities") || !root["entities"].is_array()) {
+        outError = "Invalid scene JSON: missing 'entities'.";
+        return false;
+    }
+
+    scene.Clear();
+    std::unordered_map<EntityId, EntityId> idMap;
+    struct PendingParent {
+        EntityId childNewId;
+        EntityId parentOldId;
+    };
+    std::vector<PendingParent> pendingParents;
+
+    for (const auto& ent : root["entities"]) {
+        const EntityId oldId = JsonUtil::GetOr<EntityId>(ent, "id", kInvalidEntity);
+
+        std::string name = "Entity";
+        bool active = true;
+        EntityId parentOldId = kInvalidEntity;
+        if (ent.contains("hierarchy")) {
+            const auto& h = ent["hierarchy"];
+            name        = JsonUtil::GetOr<std::string>(h, "name", "Entity");
+            active      = JsonUtil::GetOr<bool>(h, "active", true);
+            parentOldId = JsonUtil::GetOr<EntityId>(h, "parent", kInvalidEntity);
+        }
+
+        const EntityId newId = scene.CreateEntity(name);
+        if (auto* newH = scene.GetHierarchy(newId)) {
+            newH->active = active;
+        }
+        if (oldId != kInvalidEntity) {
+            idMap[oldId] = newId;
+        }
+        if (parentOldId != kInvalidEntity) {
+            pendingParents.push_back({ newId, parentOldId });
+        }
+
+        if (ent.contains("transform")) {
+            const auto& t = ent["transform"];
+            scene.SetPosition(newId, JsonUtil::GetOr<XMFLOAT3>(t, "position", { 0.0f, 0.0f, 0.0f }));
+            scene.SetRotationEulerDeg(newId, JsonUtil::GetOr<XMFLOAT3>(t, "rotationEulerDeg", { 0.0f, 0.0f, 0.0f }));
+            scene.SetScale(newId, JsonUtil::GetOr<XMFLOAT3>(t, "scale", { 1.0f, 1.0f, 1.0f }));
+        }
+
+        if (ent.contains("meshRenderer")) {
+            const auto& mrJ = ent["meshRenderer"];
+            MeshRendererComponent mr{};
+            mr.meshSource         = static_cast<MeshSourceType>(JsonUtil::GetOr<uint32_t>(mrJ, "meshSource", 0));
+            mr.modelGuid          = JsonUtil::GetOr<std::string>(mrJ, "modelGuid", "");
+            mr.modelMeshIndex     = JsonUtil::GetOr<int32_t>(mrJ, "modelMeshIndex", -1);
+            mr.overrideAlbedoGuid = JsonUtil::GetOr<std::string>(mrJ, "overrideAlbedoGuid", "");
+            mr.albedo             = JsonUtil::GetOr<XMFLOAT3>(mrJ, "albedo", mr.albedo);
+            mr.metallic           = JsonUtil::GetOr<float>(mrJ, "metallic", mr.metallic);
+            mr.roughness          = JsonUtil::GetOr<float>(mrJ, "roughness", mr.roughness);
+            mr.materialId         = JsonUtil::GetOr<uint32_t>(mrJ, "materialId", mr.materialId);
+            mr.lightingId         = JsonUtil::GetOr<uint32_t>(mrJ, "lightingId", mr.lightingId);
+            mr.outlineMask        = JsonUtil::GetOr<uint32_t>(mrJ, "outlineMask", mr.outlineMask);
+            mr.useChecker         = JsonUtil::GetOr<bool>(mrJ, "useChecker", mr.useChecker);
+            mr.useTextures        = JsonUtil::GetOr<bool>(mrJ, "useTextures", mr.useTextures);
+            mr.castShadow         = JsonUtil::GetOr<bool>(mrJ, "castShadow", mr.castShadow);
+
+            switch (mr.meshSource) {
+            case MeshSourceType::Sphere:      mr.mesh = state.sphereMesh;   break;
+            case MeshSourceType::Plane:       mr.mesh = state.planeMesh;    break;
+            case MeshSourceType::Cube:        mr.mesh = state.cubeMesh;     break;
+            case MeshSourceType::Tetrahedron: mr.mesh = state.tetraMesh;    break;
+            case MeshSourceType::Capsule:     mr.mesh = state.capsuleMesh;  break;
+            case MeshSourceType::Cylinder:    mr.mesh = state.cylinderMesh; break;
+            case MeshSourceType::Cone:        mr.mesh = state.coneMesh;     break;
+            case MeshSourceType::Torus:       mr.mesh = state.torusMesh;    break;
+            case MeshSourceType::ModelMesh:
+                if (state.assetDb && !mr.modelGuid.empty()) {
+                    std::string modelErr;
+                    auto asset = state.assetDb->LoadModelAssetByGuid(mr.modelGuid, modelErr);
+                    if (asset && mr.modelMeshIndex >= 0 && static_cast<size_t>(mr.modelMeshIndex) < asset->meshes.size()) {
+                        mr.modelAsset = asset;
+                        mr.mesh       = &asset->meshes[static_cast<size_t>(mr.modelMeshIndex)];
+                        for (const auto& srcMat : mr.mesh->GetMaterials()) {
+                            mr.materials.push_back(Material::FromModelMaterial(srcMat));
+                        }
+                    }
+                }
+                break;
+            default:
+                break;
+            }
+
+            if (state.assetDb && !mr.overrideAlbedoGuid.empty()) {
+                mr.overrideAlbedoSrv = state.assetDb->LoadTextureByGuid(mr.overrideAlbedoGuid, true);
+            }
+
+            if (mrJ.contains("materials") && mrJ["materials"].is_array()) {
+                const auto& matsArr = mrJ["materials"];
+                for (size_t i = 0; i < matsArr.size(); ++i) {
+                    if (i >= mr.materials.size()) {
+                        mr.materials.push_back(std::make_shared<Material>());
+                    }
+                    if (mr.materials[i]) {
+                        mr.materials[i]->FromJson(matsArr[i], state.assetDb);
+                    }
+                }
+            }
+
+            scene.AddMeshRenderer(newId, std::move(mr));
+        }
+
+        if (ent.contains("light")) {
+            const auto& lcJ = ent["light"];
+            LightComponent lc{};
+            lc.type         = static_cast<LightType>(JsonUtil::GetOr<uint32_t>(lcJ, "type", 1));
+            lc.color        = JsonUtil::GetOr<XMFLOAT3>(lcJ, "color", lc.color);
+            lc.intensity    = JsonUtil::GetOr<float>(lcJ, "intensity", lc.intensity);
+            lc.range        = JsonUtil::GetOr<float>(lcJ, "range", lc.range);
+            lc.innerDeg     = JsonUtil::GetOr<float>(lcJ, "innerDeg", lc.innerDeg);
+            lc.outerDeg     = JsonUtil::GetOr<float>(lcJ, "outerDeg", lc.outerDeg);
+            lc.shadowIndex  = JsonUtil::GetOr<int32_t>(lcJ, "shadowIndex", lc.shadowIndex);
+            lc.lightingMask = JsonUtil::GetOr<uint32_t>(lcJ, "lightingMask", lc.lightingMask);
+            scene.AddLight(newId, lc);
+        }
+    }
+
+    for (const auto& pp : pendingParents) {
+        if (auto it = idMap.find(pp.parentOldId); it != idMap.end()) {
+            scene.SetParent(pp.childNewId, it->second);
+        }
+    }
+
+    if (root.contains("editor")) {
+        const auto& ed = root["editor"];
+        state.cameraTarget   = JsonUtil::GetOr<XMFLOAT3>(ed, "cameraTarget", state.cameraTarget);
+        state.cameraYaw      = JsonUtil::GetOr<float>(ed, "cameraYaw", state.cameraYaw);
+        state.cameraPitch    = JsonUtil::GetOr<float>(ed, "cameraPitch", state.cameraPitch);
+        state.cameraDistance = JsonUtil::GetOr<float>(ed, "cameraDistance", state.cameraDistance);
+        state.lightYaw       = JsonUtil::GetOr<float>(ed, "lightYaw", state.lightYaw);
+        state.lightPitch     = JsonUtil::GetOr<float>(ed, "lightPitch", state.lightPitch);
+
+        auto remap = [&](EntityId oldId) -> EntityId {
+            auto it = idMap.find(oldId);
+            return (it != idMap.end()) ? it->second : kInvalidEntity;
+        };
+        state.floorId        = remap(JsonUtil::GetOr<EntityId>(ed, "floorId", kInvalidEntity));
+        state.mainObjId      = remap(JsonUtil::GetOr<EntityId>(ed, "mainObjId", kInvalidEntity));
+        state.sunId          = remap(JsonUtil::GetOr<EntityId>(ed, "sunId", kInvalidEntity));
+        state.selectedEntity = (state.mainObjId != kInvalidEntity) ? state.mainObjId : state.floorId;
+    }
+
+    if (root.contains("renderSettings")) {
+        DeserializeRenderSettings(root["renderSettings"], ctx, passes);
+    }
+
+    scene.UpdateTransforms();
+    outError.clear();
+    return true;
+}

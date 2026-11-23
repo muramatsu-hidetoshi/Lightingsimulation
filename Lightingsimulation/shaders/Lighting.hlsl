@@ -11,6 +11,38 @@ struct LightData {
     uint   lightingMask; // 0: All, bitmask for LightingID
 };
 
+struct MaterialInstanceData {
+    float3 clayBaseColor;
+    float  clayRimPower;
+
+    float3 hologramColor;
+    float  hologramScanFreq;
+
+    float3 animeRimColor;
+    float  hologramSpeed;
+
+    float3 sssColor;
+    float  animeRimPower;
+
+    float  animeRimIntensity;
+    float  sssWrap;
+    float  sssStrength;
+    float  painterlyBands;
+
+    float  painterlyBrushScale;
+    float  painterlyJitter;
+    float  comicDotScale;
+    float  comicHatchScale;
+
+    float3 comicInkColor;
+    float  comicDotThreshold;
+
+    float  comicHatchThreshold;
+    float  pad0;
+    float  pad1;
+    float  pad2;
+};
+
 cbuffer LightingCB : register(b0) {
     float4x4 gInvViewProj;
     float4x4 gLightViewProj;
@@ -34,19 +66,24 @@ cbuffer LightingCB : register(b0) {
     float2   gPad2;
     float3   gToonShadowTint;
     float    gPad3;
+
+    float4x4 gView;
+    float    gTime;
+    float3   gPadEnd;
 };
 
-Texture2D<float4>         gAlbedoMetallic  : register(t0);
-Texture2D<float4>         gNormalRoughness : register(t1);
-Texture2D<uint4>          gIds             : register(t2);
-Texture2D<float>          gDepth           : register(t3);
-Texture2D<float>          gShadowMap       : register(t4);
-Texture2D<float>          gSsaoMap         : register(t5);
-StructuredBuffer<LightData> gLights        : register(t6);
-TextureCube<float4>       gIrradianceMap   : register(t7);
-TextureCube<float4>       gPrefilterMap    : register(t8);
-Texture2D<float2>         gBrdfLut         : register(t9);
-TextureCube<float4>       gEnvMap          : register(t10);
+Texture2D<float4>                      gAlbedoMetallic  : register(t0);
+Texture2D<float4>                      gNormalRoughness : register(t1);
+Texture2D<uint4>                       gIds             : register(t2);
+Texture2D<float>                       gDepth           : register(t3);
+Texture2D<float>                       gShadowMap       : register(t4);
+Texture2D<float>                       gSsaoMap         : register(t5);
+StructuredBuffer<LightData>            gLights          : register(t6);
+TextureCube<float4>                    gIrradianceMap   : register(t7);
+TextureCube<float4>                    gPrefilterMap    : register(t8);
+Texture2D<float2>                      gBrdfLut         : register(t9);
+TextureCube<float4>                    gEnvMap          : register(t10);
+StructuredBuffer<MaterialInstanceData> gMaterials       : register(t11);
 
 SamplerComparisonState gShadowSampler : register(s0);
 SamplerState           gLinearClamp   : register(s1);
@@ -152,16 +189,66 @@ float4 PSMain(VSOutput input) : SV_Target0 {
     float4 rt1 = gNormalRoughness.Load(texCoord);
     uint4  rt2 = gIds.Load(texCoord);
 
-    float3 albedo    = rt0.rgb;
-    float  metallic  = saturate(rt0.a);
-    float3 N         = normalize(rt1.rgb);
-    float  roughness = clamp(rt1.a, 0.04, 1.0);
+    float3 albedo     = rt0.rgb;
+    float  metallic   = saturate(rt0.a);
+    float3 N          = normalize(rt1.rgb);
+    float  roughness  = clamp(rt1.a, 0.04, 1.0);
+    uint   materialId = rt2.r;
     uint   lightingId = rt2.g;
+    uint   matIdx     = min(rt2.a, 255u);
+    MaterialInstanceData matData = gMaterials[matIdx];
 
     float3 worldPos = ReconstructWorldPos(input.uv, depth);
     float3 V = normalize(gCameraPos - worldPos);
     float  NdotV = max(dot(N, V), 1e-4);
+
+    // 0: Unlit (ライト無視・そのまま出力)
+    if (materialId == 0u) {
+        return float4(albedo, 1.0);
+    }
+
+    // 3: MatCap / Clay (ビュー空間法線による擬似スタジオ粘土シェーディング)
+    if (materialId == 3u) {
+        float3 Nv       = normalize(mul((float3x3)gView, N));
+        float3 keyDir   = normalize(float3(-0.45, 0.65, -0.60));
+        float3 fillDir  = normalize(float3(0.55, -0.25, -0.50));
+        float  keyDiff  = saturate(dot(Nv, keyDir) * 0.5 + 0.5);
+        float  fillDiff = saturate(dot(Nv, fillDir)) * 0.25;
+        float3 H_mc     = normalize(keyDir + float3(0.0, 0.0, -1.0));
+        float  spec     = pow(saturate(dot(Nv, H_mc)), lerp(8.0, 48.0, 1.0 - roughness)) * 0.25;
+        float  rim      = pow(saturate(1.0 - abs(Nv.z)), matData.clayRimPower) * 0.35;
+        float3 clayCol  = matData.clayBaseColor * lerp(float3(0.35, 0.30, 0.32), float3(1.15, 1.12, 1.08), keyDiff)
+                        + matData.clayBaseColor * fillDiff + float3(spec, spec, spec) + matData.clayBaseColor * rim;
+        return float4(clayCol * max(albedo, float3(0.25, 0.25, 0.25)), 1.0);
+    }
+
+    // 4: Hologram (フレネル輪郭発光＋ワールド Y 走査線)
+    if (materialId == 4u) {
+        float fresnel  = pow(saturate(1.0 - NdotV), 2.2);
+        float scanline = 0.5 + 0.5 * sin(worldPos.y * matData.hologramScanFreq - gTime * matData.hologramSpeed);
+        scanline       = smoothstep(0.25, 0.95, scanline);
+        float flicker  = 0.88 + 0.12 * sin(gTime * 17.0);
+        float3 holo    = matData.hologramColor * (0.35 + fresnel * 2.4 + scanline * 0.85) * flicker;
+        return float4(holo * max(albedo, float3(0.2, 0.2, 0.2)), 1.0);
+    }
+
     float3 F0 = lerp(float3(0.04, 0.04, 0.04), albedo, metallic);
+
+    const bool isToonMat     = (materialId == 2u || materialId == 5u || materialId == 9u);
+    const bool isRimAnime    = (materialId == 5u);
+    const bool isSss         = (materialId == 7u);
+    const bool isPainterly   = (materialId == 8u);
+    const bool isComic       = (materialId == 9u);
+    const float effToonBlend = isToonMat ? 1.0 : gToonBlend;
+
+    // 8: Painterly 用の筆致ハッシュと法線ゆらぎ
+    float brushNoise = 0.0;
+    if (isPainterly) {
+        float2 cell = floor(input.position.xy / max(matData.painterlyBrushScale, 2.0));
+        brushNoise = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        N = normalize(N + float3(brushNoise, -brushNoise, brushNoise * 0.5) * matData.painterlyJitter);
+        NdotV = max(dot(N, V), 1e-4);
+    }
 
     float3 directTotal = float3(0.0, 0.0, 0.0);
     for (uint i = 0; i < gLightCount; ++i) {
@@ -200,13 +287,14 @@ float4 PSMain(VSOutput input) : SV_Target0 {
         }
 
         // 2.5D: キャラクター (LightingID == 1) のライト仰角を寝かせる補正
-        if (lightingId == 1u && gToonBlend > 0.0) {
-            L.y *= lerp(1.0, gCharaLightPitchScale, gToonBlend);
+        if (lightingId == 1u && effToonBlend > 0.0) {
+            L.y *= lerp(1.0, gCharaLightPitchScale, effToonBlend);
             L = normalize(L);
         }
 
-        float NdotL = max(dot(N, L), 0.0);
-        if (NdotL <= 0.0 && gToonBlend <= 0.0) {
+        float rawNdotL = dot(N, L);
+        float NdotL = max(rawNdotL, 0.0);
+        if (NdotL <= 0.0 && effToonBlend <= 0.0 && !isSss) {
             continue;
         }
 
@@ -215,7 +303,7 @@ float4 PSMain(VSOutput input) : SV_Target0 {
         float  HdotV = max(dot(H, V), 0.0);
 
         float  D = DistributionGGX(NdotH, roughness);
-        float  G = GeometrySmith(NdotV, NdotL, roughness);
+        float  G = GeometrySmith(NdotV, max(NdotL, 1e-4), roughness);
         float3 F = FresnelSchlick(HdotV, F0);
 
         float3 specular = (NdotL > 0.0) ? ((D * G * F) / max(4.0 * NdotV * NdotL, 1e-4)) : float3(0.0, 0.0, 0.0);
@@ -224,14 +312,30 @@ float4 PSMain(VSOutput input) : SV_Target0 {
 
         float shadow = (light.shadowIndex >= 0) ? ComputeShadowFactor(worldPos, N) : 1.0;
 
-        // 2.5D: Diffuse のみ階調化カーブ＋影色ティントを適用し、Specular は PBR を維持
+        // 2.5D / RimAnime: Diffuse のみ階調化カーブ＋影色ティントを適用
         float  toonStep    = smoothstep(gToonThreshold - gToonSoftness, gToonThreshold + gToonSoftness, NdotL);
         float  toonShadow  = lerp(gToonShadowFloor, 1.0, shadow);
         float3 toonLit     = lerp(gToonShadowTint * gToonShadowFloor, float3(1.0, 1.0, 1.0), toonStep * toonShadow);
-        float3 diffWeight  = lerp(float3(NdotL * shadow, NdotL * shadow, NdotL * shadow), toonLit, gToonBlend);
+        float3 diffWeight  = lerp(float3(NdotL * shadow, NdotL * shadow, NdotL * shadow), toonLit, effToonBlend);
+
+        // 7: Subsurface Scattering (Wrap Lighting + Back-lit 透過光)
+        float3 sssContrib = float3(0.0, 0.0, 0.0);
+        if (isSss) {
+            float wrapNdotL = saturate((rawNdotL + matData.sssWrap) / (1.0 + matData.sssWrap));
+            float scatter   = smoothstep(0.0, matData.sssWrap, wrapNdotL) * (1.0 - NdotL);
+            float backLit   = pow(saturate(dot(V, -L)), 3.0) * 0.65;
+            sssContrib      = matData.sssColor * albedo * (scatter + backLit) * matData.sssStrength * lerp(0.35, 1.0, shadow);
+        }
+
+        // 8: Painterly 量子化
+        if (isPainterly) {
+            float bands = max(matData.painterlyBands, 2.0);
+            float q = floor((NdotL * shadow + brushNoise * 0.15) * bands + 0.5) / bands;
+            diffWeight = float3(saturate(q), saturate(q), saturate(q));
+        }
 
         float3 lightRadiance = light.color * light.intensity * attenuation;
-        directTotal += (diffuse * diffWeight + specular * (NdotL * shadow)) * lightRadiance;
+        directTotal += (diffuse * diffWeight + sssContrib + specular * (NdotL * shadow)) * lightRadiance;
     }
 
     // Split-Sum IBL
@@ -243,10 +347,10 @@ float4 PSMain(VSOutput input) : SV_Target0 {
 
     // 2.5D: 間接光 Diffuse の彩度調整＋SSAO 影色マスク
     float ao = (gSsaoEnabled != 0) ? gSsaoMap.Load(texCoord) : 1.0;
-    if (gToonBlend > 0.0) {
+    if (effToonBlend > 0.0) {
         float3 satDiffuse = AdjustSaturation(diffuseIBL, gToonIndirectSat);
         float3 aoTinted   = lerp(satDiffuse * gToonShadowTint, satDiffuse, ao);
-        diffuseIBL = lerp(diffuseIBL * ao, aoTinted, gToonBlend);
+        diffuseIBL = lerp(diffuseIBL * ao, aoTinted, effToonBlend);
     } else {
         diffuseIBL *= ao;
     }
@@ -258,5 +362,55 @@ float4 PSMain(VSOutput input) : SV_Target0 {
 
     float3 ambient = (diffuseIBL + specularIBL) * gIblIntensity;
 
-    return float4(directTotal + ambient, 1.0);
+    // 5: Rim Light / Anime 用の強リム加算
+    float3 extraEmissive = float3(0.0, 0.0, 0.0);
+    if (isRimAnime) {
+        float rim = smoothstep(0.45, 0.75, pow(saturate(1.0 - NdotV), matData.animeRimPower));
+        extraEmissive += matData.animeRimColor * rim * matData.animeRimIntensity;
+    }
+
+    float3 finalColor = directTotal + ambient + extraEmissive;
+
+    // 8: Painterly の最終色ポスタリゼーション
+    if (isPainterly) {
+        float bands = max(matData.painterlyBands, 2.0);
+        float luma  = max(dot(finalColor, float3(0.2126, 0.7152, 0.0722)), 1e-4);
+        float qLuma = floor((luma + brushNoise * 0.08) * bands + 0.5) / bands;
+        finalColor *= (qLuma / luma);
+    }
+
+    // 9: Comic (アメコミ風ハーフトーン点＋クロスハッチング線)
+    if (isComic) {
+        float luma = dot(finalColor, float3(0.2126, 0.7152, 0.0722));
+        // 輝度を 0..1 付近へ圧縮して階調判定に使う
+        float tone = saturate(luma / (luma + 0.65));
+
+        // 回転グリッドによる Ben-Day ハーフトーンドット（中間暗部〜影）
+        float2 p = input.position.xy;
+        float2 rotP = float2(p.x * 0.8660254 - p.y * 0.5, p.x * 0.5 + p.y * 0.8660254);
+        float  dotCell = max(matData.comicDotScale, 3.0);
+        float2 cellUv  = frac(rotP / dotCell) - 0.5;
+        float  dotDist = length(cellUv);
+        float  dotDarkness = saturate((matData.comicDotThreshold - tone) / max(matData.comicDotThreshold, 0.05));
+        float  dotRadius   = dotDarkness * 0.48;
+        float  dotMask     = (tone < matData.comicDotThreshold) ? (1.0 - smoothstep(dotRadius - 0.06, dotRadius + 0.06, dotDist)) : 0.0;
+
+        // 斜線クロスハッチング（深い影部）
+        float hatchStep = max(matData.comicHatchScale, 2.0);
+        float line1 = abs(frac((p.x + p.y) / hatchStep) - 0.5);
+        float line2 = abs(frac((p.x - p.y) / hatchStep) - 0.5);
+        float hatchMask = 0.0;
+        if (tone < matData.comicHatchThreshold) {
+            hatchMask = max(hatchMask, 1.0 - smoothstep(0.10, 0.18, line1));
+        }
+        if (tone < matData.comicHatchThreshold * 0.55) {
+            hatchMask = max(hatchMask, 1.0 - smoothstep(0.10, 0.18, line2));
+        }
+
+        // パキッとしたアニメ/コミック色のベースに点と線のインクを合成
+        float inkFactor = saturate(max(dotMask * 0.85, hatchMask));
+        finalColor = lerp(finalColor, matData.comicInkColor, inkFactor);
+    }
+
+    return float4(finalColor, 1.0);
 }

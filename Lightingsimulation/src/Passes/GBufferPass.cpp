@@ -1,8 +1,10 @@
 #include "GBufferPass.h"
-#include "../Graphics/RenderContext.h"
 #include "../Graphics/Dx11Helpers.h"
+#include "../Graphics/Material.h"
 #include "../Graphics/Mesh.h"
+#include "../Graphics/RenderContext.h"
 #include "../Scene/Scene.h"
+#include <unordered_map>
 
 using namespace DirectX;
 using Microsoft::WRL::ComPtr;
@@ -119,18 +121,25 @@ void GBufferPass::SetPerObjectConstants(
     UINT lightingId,
     UINT outlineMask,
     bool useChecker,
-    bool useTextures
+    UINT useTextures,
+    float hologramDither,
+    UINT materialIndex,
+    const XMFLOAT2& uvScale,
+    const XMFLOAT2& uvOffset
 ) {
     PerObjectCB obj{};
     obj.world             = world;
     obj.worldInvTranspose = worldInvTranspose;
     obj.albedoMetallic    = { albedo.x, albedo.y, albedo.z, metallic };
+    obj.uvTransform       = { uvScale.x, uvScale.y, uvOffset.x, uvOffset.y };
     obj.roughness         = roughness;
     obj.materialId        = materialId;
     obj.lightingId        = lightingId;
     obj.outlineMask       = outlineMask;
     obj.useChecker        = useChecker ? 1u : 0u;
-    obj.useTextures       = useTextures ? 1u : 0u;
+    obj.useTextures       = useTextures;
+    obj.hologramDither    = hologramDither;
+    obj.materialIndex     = materialIndex;
     Dx11Helpers::UpdateConstantBuffer(context, m_perObjectCB.Get(), obj);
 }
 
@@ -181,8 +190,31 @@ void GBufferPass::Execute(RenderContext& ctx) {
     ID3D11SamplerState* samp = m_linearWrapSampler.Get();
     context->PSSetSamplers(0, 1, &samp);
 
+    // フレームごとのマテリアルインスタンス GPU テーブルを構築 (index 0 = デフォルト)
+    ctx.materialInstances.clear();
+    ctx.materialInstances.push_back(MaterialInstanceData{});
+    std::unordered_map<const Material*, UINT> matIndexCache;
+    auto registerMaterial = [&](const Material* mat) -> UINT {
+        if (!mat) {
+            return 0u;
+        }
+        auto it = matIndexCache.find(mat);
+        if (it != matIndexCache.end()) {
+            return it->second;
+        }
+        if (ctx.materialInstances.size() >= 256) {
+            return 0u;
+        }
+        const UINT idx = static_cast<UINT>(ctx.materialInstances.size());
+        ctx.materialInstances.push_back(mat->ToGpuData());
+        matIndexCache.emplace(mat, idx);
+        return idx;
+    };
+
     auto drawSingleRenderer = [&](
         const Mesh* mesh,
+        const std::vector<std::shared_ptr<Material>>* slotMaterials,
+        ID3D11ShaderResourceView* overrideAlbedoSrv,
         const XMFLOAT4X4& world,
         const XMFLOAT4X4& worldInvT,
         const XMFLOAT3& albedo,
@@ -192,8 +224,7 @@ void GBufferPass::Execute(RenderContext& ctx) {
         UINT lightingId,
         UINT outlineMask,
         bool useChecker,
-        bool useTextures,
-        bool overrideMat
+        bool useTextures
     ) {
         if (!mesh || !mesh->IsValid()) {
             return;
@@ -201,43 +232,113 @@ void GBufferPass::Execute(RenderContext& ctx) {
         const auto& subMeshes = mesh->GetSubMeshes();
         const auto& materials = mesh->GetMaterials();
 
-        if (useTextures && !overrideMat && !subMeshes.empty()) {
+        auto resolveSlotMaterial = [&](UINT matIndex) -> const Material* {
+            if (!slotMaterials || slotMaterials->empty()) {
+                return nullptr;
+            }
+            if (matIndex < slotMaterials->size() && (*slotMaterials)[matIndex]) {
+                return (*slotMaterials)[matIndex].get();
+            }
+            return (*slotMaterials)[0].get();
+        };
+
+        if (!subMeshes.empty()) {
             mesh->BindBuffers(context);
             for (const SubMesh& sub : subMeshes) {
-                const ModelMaterial* mat = (sub.materialIndex < materials.size()) ? &materials[sub.materialIndex] : nullptr;
-                ID3D11ShaderResourceView* srvs[3] = {
-                    (mat && mat->albedoSrv)            ? mat->albedoSrv.Get()            : m_whiteSrv.Get(),
-                    (mat && mat->normalSrv)            ? mat->normalSrv.Get()            : m_flatNormalSrv.Get(),
-                    (mat && mat->metallicRoughnessSrv) ? mat->metallicRoughnessSrv.Get() : m_whiteSrv.Get(),
+                const Material*      slotMat = resolveSlotMaterial(sub.materialIndex);
+                const ModelMaterial* modelMat = (sub.materialIndex < materials.size()) ? &materials[sub.materialIndex] : nullptr;
+
+                const UINT effectiveMatId = slotMat ? static_cast<UINT>(slotMat->shadingModel) : materialId;
+                const XMFLOAT3 baseCol = slotMat ? slotMat->baseColor : (modelMat ? modelMat->baseColor : XMFLOAT3(1.0f, 1.0f, 1.0f));
+                const float    baseMet = slotMat ? slotMat->metallic  : (modelMat ? modelMat->metallicFactor : 1.0f);
+                const float    baseRgh = slotMat ? slotMat->roughness : (modelMat ? modelMat->roughnessFactor : 1.0f);
+
+                const XMFLOAT3 finalAlbedo{
+                    baseCol.x * albedo.x,
+                    baseCol.y * albedo.y,
+                    baseCol.z * albedo.z
                 };
-                context->PSSetShaderResources(0, 3, srvs);
+                const float finalMetallic  = baseMet * metallic;
+                const float finalRoughness = baseRgh * roughness;
+
+                if (useTextures) {
+                    ID3D11ShaderResourceView* matAlb = slotMat ? slotMat->albedoSrv.Get() : (modelMat ? modelMat->albedoSrv.Get() : nullptr);
+                    ID3D11ShaderResourceView* matNrm = slotMat ? slotMat->normalSrv.Get() : (modelMat ? modelMat->normalSrv.Get() : nullptr);
+                    ID3D11ShaderResourceView* matMr  = slotMat ? slotMat->metallicRoughnessSrv.Get() : (modelMat ? modelMat->metallicRoughnessSrv.Get() : nullptr);
+
+                    ID3D11ShaderResourceView* albSrv = overrideAlbedoSrv
+                        ? overrideAlbedoSrv
+                        : (matAlb ? matAlb : m_whiteSrv.Get());
+                    ID3D11ShaderResourceView* srvs[3] = {
+                        albSrv,
+                        matNrm ? matNrm : m_flatNormalSrv.Get(),
+                        matMr  ? matMr  : m_whiteSrv.Get(),
+                    };
+                    context->PSSetShaderResources(0, 3, srvs);
+                } else {
+                    ID3D11ShaderResourceView* srvs[3] = {
+                        m_whiteSrv.Get(),
+                        m_flatNormalSrv.Get(),
+                        m_whiteSrv.Get(),
+                    };
+                    context->PSSetShaderResources(0, 3, srvs);
+                }
+
+                const UINT matGpuIdx = registerMaterial(slotMat);
+                const float dither   = slotMat ? slotMat->hologramDither : 0.45f;
 
                 SetPerObjectConstants(
                     context,
                     world,
                     worldInvT,
-                    mat ? mat->baseColor : XMFLOAT3(1.0f, 1.0f, 1.0f),
-                    mat ? mat->metallicFactor : 1.0f,
-                    mat ? mat->roughnessFactor : 1.0f,
-                    materialId, lightingId, outlineMask,
+                    finalAlbedo,
+                    finalMetallic,
+                    finalRoughness,
+                    effectiveMatId, lightingId, outlineMask,
                     false,
-                    true
+                    ctx.debugShowUv ? 2u : (useTextures ? 1u : 0u),
+                    dither,
+                    matGpuIdx,
+                    slotMat ? slotMat->uvScale  : (modelMat ? modelMat->uvScale  : XMFLOAT2(1.0f, 1.0f)),
+                    slotMat ? slotMat->uvOffset : (modelMat ? modelMat->uvOffset : XMFLOAT2(0.0f, 0.0f))
                 );
                 mesh->DrawSubMesh(context, sub);
             }
         } else {
-            ID3D11ShaderResourceView* srvs[3] = { m_whiteSrv.Get(), m_flatNormalSrv.Get(), m_whiteSrv.Get() };
+            const Material* slotMat = resolveSlotMaterial(0);
+            const UINT effectiveMatId = slotMat ? static_cast<UINT>(slotMat->shadingModel) : materialId;
+            const XMFLOAT3 finalAlbedo = slotMat
+                ? XMFLOAT3(slotMat->baseColor.x * albedo.x, slotMat->baseColor.y * albedo.y, slotMat->baseColor.z * albedo.z)
+                : albedo;
+            const float finalMetallic  = slotMat ? (slotMat->metallic * metallic)   : metallic;
+            const float finalRoughness = slotMat ? (slotMat->roughness * roughness) : roughness;
+
+            ID3D11ShaderResourceView* matAlb = (slotMat && slotMat->albedoSrv) ? slotMat->albedoSrv.Get() : nullptr;
+            ID3D11ShaderResourceView* albSrv = useTextures
+                ? (overrideAlbedoSrv ? overrideAlbedoSrv : (matAlb ? matAlb : m_whiteSrv.Get()))
+                : m_whiteSrv.Get();
+            ID3D11ShaderResourceView* srvs[3] = {
+                albSrv,
+                (useTextures && slotMat && slotMat->normalSrv) ? slotMat->normalSrv.Get() : m_flatNormalSrv.Get(),
+                (useTextures && slotMat && slotMat->metallicRoughnessSrv) ? slotMat->metallicRoughnessSrv.Get() : m_whiteSrv.Get(),
+            };
             context->PSSetShaderResources(0, 3, srvs);
+            const UINT matGpuIdx = registerMaterial(slotMat);
+            const float dither   = slotMat ? slotMat->hologramDither : 0.45f;
             SetPerObjectConstants(
                 context,
                 world,
                 worldInvT,
-                albedo,
-                metallic,
-                roughness,
-                materialId, lightingId, outlineMask,
+                finalAlbedo,
+                finalMetallic,
+                finalRoughness,
+                effectiveMatId, lightingId, outlineMask,
                 useChecker,
-                false
+                ctx.debugShowUv ? 2u : ((useTextures && (overrideAlbedoSrv || matAlb)) ? 1u : 0u),
+                dither,
+                matGpuIdx,
+                slotMat ? slotMat->uvScale  : XMFLOAT2(1.0f, 1.0f),
+                slotMat ? slotMat->uvOffset : XMFLOAT2(0.0f, 0.0f)
             );
             mesh->Draw(context);
         }
@@ -255,6 +356,8 @@ void GBufferPass::Execute(RenderContext& ctx) {
             }
             drawSingleRenderer(
                 mr->mesh,
+                &mr->materials,
+                mr->overrideAlbedoSrv.Get(),
                 tr->worldMatrix,
                 tr->worldInvTranspose,
                 mr->albedo,
@@ -264,17 +367,16 @@ void GBufferPass::Execute(RenderContext& ctx) {
                 mr->lightingId,
                 mr->outlineMask,
                 mr->useChecker,
-                mr->useTextures,
-                mr->overrideMaterial
+                mr->useTextures
             );
         }
     } else {
         XMFLOAT4X4 idMat{};
         XMStoreFloat4x4(&idMat, XMMatrixIdentity());
         drawSingleRenderer(
-            ctx.sphereMesh, idMat, idMat,
+            ctx.sphereMesh, nullptr, nullptr, idMat, idMat,
             ctx.sphereAlbedo, ctx.sphereMetallic, ctx.sphereRoughness,
-            1, 1, 1, false, false, false
+            1, 1, 1, false, false
         );
     }
 

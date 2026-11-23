@@ -31,13 +31,15 @@ private:
         DirectX::XMFLOAT4X4 world;
         DirectX::XMFLOAT4X4 worldInvTranspose;
         DirectX::XMFLOAT4   albedoMetallic;
+        DirectX::XMFLOAT4   uvTransform;
         float               roughness;
         UINT                materialId;
         UINT                lightingId;
         UINT                outlineMask;
         UINT                useChecker;
         UINT                useTextures;
-        DirectX::XMFLOAT2   pad;
+        float               hologramDither;
+        UINT                materialIndex;
     };
 
     bool CreateDefaultTextures(ID3D11Device* device);
@@ -53,7 +55,11 @@ private:
         UINT lightingId,
         UINT outlineMask,
         bool useChecker,
-        bool useTextures
+        UINT useTextures,
+        float hologramDither = 0.0f,
+        UINT materialIndex = 0u,
+        const DirectX::XMFLOAT2& uvScale = { 1.0f, 1.0f },
+        const DirectX::XMFLOAT2& uvOffset = { 0.0f, 0.0f }
     );
 
     ShaderHotReload m_vs;

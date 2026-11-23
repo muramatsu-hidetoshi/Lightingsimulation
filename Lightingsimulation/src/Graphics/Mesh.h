@@ -3,6 +3,7 @@
 #include <d3d11.h>
 #include <DirectXMath.h>
 #include <wrl/client.h>
+#include <string>
 #include <vector>
 
 /// メッシュ共通の頂点レイアウト。
@@ -22,9 +23,17 @@ struct SubMesh {
 
 /// モデルのマテリアルと PBR テクスチャ SRV。
 struct ModelMaterial {
+    std::string       name = "Material";
+    std::string       albedoDebug = "(none)";
     DirectX::XMFLOAT3 baseColor{ 1.0f, 1.0f, 1.0f };
     float             metallicFactor  = 1.0f;
     float             roughnessFactor = 1.0f;
+    DirectX::XMFLOAT2 uvScale{ 1.0f, 1.0f };
+    DirectX::XMFLOAT2 uvOffset{ 0.0f, 0.0f };
+    int               uvChannel  = 0;
+    UINT              uvSetCount = 0;
+    DirectX::XMFLOAT2 uvMin{ 0.0f, 0.0f };
+    DirectX::XMFLOAT2 uvMax{ 0.0f, 0.0f };
 
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> albedoSrv;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> normalSrv;
@@ -36,6 +45,12 @@ class Mesh {
 public:
     static Mesh CreateSphere(ID3D11Device* device, float radius = 1.0f, UINT slices = 48, UINT stacks = 24);
     static Mesh CreatePlane(ID3D11Device* device, float width = 12.0f, float depth = 12.0f);
+    static Mesh CreateCube(ID3D11Device* device, float size = 1.0f);
+    static Mesh CreateTetrahedron(ID3D11Device* device, float radius = 0.75f);
+    static Mesh CreateCapsule(ID3D11Device* device, float radius = 0.45f, float cylinderHeight = 0.8f, UINT slices = 32, UINT hemiStacks = 12);
+    static Mesh CreateCylinder(ID3D11Device* device, float radius = 0.5f, float height = 1.4f, UINT slices = 32);
+    static Mesh CreateCone(ID3D11Device* device, float radius = 0.6f, float height = 1.4f, UINT slices = 32);
+    static Mesh CreateTorus(ID3D11Device* device, float majorRadius = 0.65f, float minorRadius = 0.25f, UINT majorSegs = 40, UINT minorSegs = 24);
     static Mesh CreateFromData(
         ID3D11Device* device,
         const std::vector<Vertex>& vertices,
@@ -53,6 +68,7 @@ public:
 
     const std::vector<SubMesh>&       GetSubMeshes() const { return m_subMeshes; }
     const std::vector<ModelMaterial>& GetMaterials() const { return m_materials; }
+    std::vector<ModelMaterial>&       GetMaterialsMutable() { return m_materials; }
     bool IsValid() const { return m_vertexBuffer && m_indexBuffer && m_indexCount > 0; }
 
 private:

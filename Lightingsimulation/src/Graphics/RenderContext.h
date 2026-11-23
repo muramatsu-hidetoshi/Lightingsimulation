@@ -7,6 +7,7 @@
 #include <vector>
 #include "RenderTarget.h"
 #include "LightData.h"
+#include "Material.h"
 
 class Mesh;
 class Scene;
@@ -51,11 +52,7 @@ struct RenderContext {
     // シーンメッシュ参照（ShadowPass と GBufferPass で共有）
     const Mesh* sphereMesh       = nullptr;
     const Mesh* planeMesh        = nullptr;
-    const Mesh* customMesh       = nullptr;
-    bool        useCustomModel   = false;
-    bool        useModelTextures = true;
-    bool        overrideModelPbr = false;
-    float       modelScale       = 1.0f;
+    bool        debugShowUv      = false;
 
     // HDR Ping-Pong バッファ
     ColorTarget hdrA;                // R16G16B16A16_FLOAT
@@ -71,12 +68,13 @@ struct RenderContext {
     ColorTarget& GetPreviousHDR() { return hdrAIsCurrent ? hdrB : hdrA; }
     void         SwapHDR() { hdrAIsCurrent = !hdrAIsCurrent; }
 
-    // カメラ行列・位置
+    // カメラ行列・位置・経過時間
     DirectX::XMFLOAT4X4 view{};
     DirectX::XMFLOAT4X4 proj{};
     DirectX::XMFLOAT4X4 viewProj{};
     DirectX::XMFLOAT4X4 invViewProj{};
     DirectX::XMFLOAT3   cameraPos{ 0.0f, 1.5f, -4.5f };
+    float               time = 0.0f;
 
     // ライト配列（StructuredBuffer<LightData> へ転送）
     std::vector<LightData> lights;
@@ -95,6 +93,9 @@ struct RenderContext {
     float             toonIndirectSat      = 1.35f;
     float             charaLightPitchScale = 0.35f;
     DirectX::XMFLOAT3 toonShadowTint{ 0.75f, 0.80f, 1.05f };
+
+    // フレームごとのマテリアルインスタンス GPU テーブル（GBufferPass 構築 → LightingPass 転送）
+    std::vector<MaterialInstanceData> materialInstances;
 
     // シャドウ設定
     bool  shadowEnabled    = true;

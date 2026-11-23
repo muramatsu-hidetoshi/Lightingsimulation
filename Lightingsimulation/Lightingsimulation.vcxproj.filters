@@ -19,6 +19,9 @@
     <Filter Include="external\imgui">
       <UniqueIdentifier>{9E3D67B2-504C-4F3B-AC2D-2345678901BC}</UniqueIdentifier>
     </Filter>
+    <Filter Include="external\imguizmo">
+      <UniqueIdentifier>{9E3D67B2-504C-4F3B-AC2D-2345678901BD}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src">
       <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-444455556666}</UniqueIdentifier>
     </Filter>
@@ -34,6 +37,9 @@
     <Filter Include="src\Scene">
       <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-44445555666A}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\UI">
+      <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-44445555666B}</UniqueIdentifier>
+    </Filter>
     <Filter Include="shaders">
       <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-444455556669}</UniqueIdentifier>
     </Filter>
@@ -42,7 +48,16 @@
     <ClCompile Include="src\main.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="src\Core\AssetDatabase.cpp">
+      <Filter>src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\JsonUtil.cpp">
+      <Filter>src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="src\Core\PresetManager.cpp">
+      <Filter>src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\SceneSerializer.cpp">
       <Filter>src\Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Graphics\RenderTarget.cpp">
@@ -52,6 +67,9 @@
       <Filter>src\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="src\Graphics\Mesh.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Graphics\Material.cpp">
       <Filter>src\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="src\Graphics\ModelLoader.cpp">
@@ -87,6 +105,18 @@
     <ClCompile Include="src\Scene\Scene.cpp">
       <Filter>src\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="src\UI\HierarchyPanel.cpp">
+      <Filter>src\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="src\UI\InspectorPanel.cpp">
+      <Filter>src\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="src\UI\ControlPanel.cpp">
+      <Filter>src\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="src\UI\ProjectPanel.cpp">
+      <Filter>src\UI</Filter>
+    </ClCompile>
     <ClCompile Include="external\imgui\imgui.cpp">
       <Filter>external\imgui</Filter>
     </ClCompile>
@@ -108,12 +138,27 @@
     <ClCompile Include="external\imgui\backends\imgui_impl_dx11.cpp">
       <Filter>external\imgui</Filter>
     </ClCompile>
+    <ClCompile Include="external\imguizmo\src\ImGuizmo.cpp">
+      <Filter>external\imguizmo</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\Core\AssetDatabase.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\JsonUtil.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
     <ClInclude Include="src\Core\PresetManager.h">
       <Filter>src\Core</Filter>
     </ClInclude>
+    <ClInclude Include="src\Core\SceneSerializer.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
     <ClInclude Include="src\Graphics\Dx11Helpers.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Graphics\Material.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="src\Graphics\RenderTarget.h">
@@ -170,6 +215,21 @@
     <ClInclude Include="src\Scene\Scene.h">
       <Filter>src\Scene</Filter>
     </ClInclude>
+    <ClInclude Include="src\UI\EditorState.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="src\UI\HierarchyPanel.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="src\UI\InspectorPanel.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="src\UI\ControlPanel.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="src\UI\ProjectPanel.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
     <ClInclude Include="external\imgui\imconfig.h">
       <Filter>external\imgui</Filter>
     </ClInclude>
@@ -184,6 +244,9 @@
     </ClInclude>
     <ClInclude Include="external\imgui\backends\imgui_impl_dx11.h">
       <Filter>external\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="external\imguizmo\src\ImGuizmo.h">
+      <Filter>external\imguizmo</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

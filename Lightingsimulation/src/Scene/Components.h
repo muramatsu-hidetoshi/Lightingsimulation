@@ -1,12 +1,17 @@
 #pragma once
 
+#include <d3d11.h>
 #include <DirectXMath.h>
+#include <wrl/client.h>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 #include "../Graphics/LightData.h"
 
 class Mesh;
+struct ModelAsset;
+struct Material;
 
 using EntityId = uint32_t;
 constexpr EntityId kInvalidEntity = 0;
@@ -32,19 +37,39 @@ struct HierarchyComponent {
     std::vector<EntityId> children;
 };
 
+/// メッシュの発生源種別（JSON シリアライズでの復元用）。
+enum class MeshSourceType : uint32_t {
+    None        = 0,
+    Sphere      = 1,
+    Plane       = 2,
+    ModelMesh   = 3,
+    Cube        = 4,
+    Tetrahedron = 5,
+    Capsule     = 6,
+    Cylinder    = 7,
+    Cone        = 8,
+    Torus       = 9,
+};
+
 /// メッシュ描画と G-Buffer マテリアル設定を保持するコンポーネント。
 struct MeshRendererComponent {
-    const Mesh*       mesh             = nullptr;
-    DirectX::XMFLOAT3 albedo{ 0.85f, 0.25f, 0.20f };
-    float             metallic         = 0.1f;
-    float             roughness        = 0.35f;
-    uint32_t          materialId       = 1;
-    uint32_t          lightingId       = 1;
-    uint32_t          outlineMask      = 1;
-    bool              useChecker       = false;
-    bool              useTextures      = true;
-    bool              overrideMaterial = false;
-    bool              castShadow       = true;
+    const Mesh*                                      mesh             = nullptr;
+    MeshSourceType                                   meshSource       = MeshSourceType::None;
+    std::string                                      modelGuid;
+    int32_t                                          modelMeshIndex   = -1;
+    std::shared_ptr<ModelAsset>                      modelAsset;      // アセット寿命の共有所有
+    std::vector<std::shared_ptr<Material>>           materials;       // スロット別マテリアル（共有 / Make Unique 対応）
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> overrideAlbedoSrv; // ノード個別の上書きテクスチャ
+    std::string                                      overrideAlbedoGuid;
+    DirectX::XMFLOAT3                                albedo{ 0.85f, 0.25f, 0.20f };
+    float                                            metallic         = 0.1f;
+    float                                            roughness        = 0.35f;
+    uint32_t                                         materialId       = 1;
+    uint32_t                                         lightingId       = 1;
+    uint32_t                                         outlineMask      = 1;
+    bool                                             useChecker       = false;
+    bool                                             useTextures      = true;
+    bool                                             castShadow       = true;
 };
 
 /// ライト固有のパラメータを保持するコンポーネント（位置・向きは TransformComponent から取得）。

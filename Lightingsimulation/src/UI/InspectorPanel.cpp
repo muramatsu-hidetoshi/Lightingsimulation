@@ -1,0 +1,381 @@
+#include "InspectorPanel.h"
+#include "../Core/AssetDatabase.h"
+#include "../Scene/Scene.h"
+#include "../Graphics/Material.h"
+#include "../Graphics/Mesh.h"
+#include "../Graphics/ModelLoader.h"
+#include <commdlg.h>
+#include <cstring>
+#include <filesystem>
+
+using namespace DirectX;
+
+namespace {
+
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> PickTextureFile(
+        HWND hwnd,
+        ID3D11Device* device,
+        ID3D11DeviceContext* context,
+        AssetDatabase* assetDb,
+        bool isSrgb,
+        std::string& outGuid
+    ) {
+        wchar_t texBuf[MAX_PATH] = {};
+        OPENFILENAMEW ofn{};
+        ofn.lStructSize = sizeof(ofn);
+        ofn.hwndOwner   = hwnd;
+        ofn.lpstrFilter = L"Images (*.png;*.jpg;*.jpeg;*.tga;*.bmp)\0*.png;*.jpg;*.jpeg;*.tga;*.bmp\0All Files (*.*)\0*.*\0";
+        ofn.lpstrFile   = texBuf;
+        ofn.nMaxFile    = MAX_PATH;
+        ofn.Flags       = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        if (GetOpenFileNameW(&ofn)) {
+            const std::filesystem::path chosen(texBuf);
+            AssetRecord rec{};
+            if (assetDb && assetDb->ImportFile(chosen, rec, AssetType::Texture)) {
+                outGuid = rec.guid;
+                return assetDb->LoadTextureByGuid(rec.guid, isSrgb);
+            }
+            outGuid.clear();
+            return ModelLoader::LoadTextureFile(device, context, chosen, isSrgb);
+        }
+        return nullptr;
+    }
+
+} // namespace
+
+void InspectorPanel::Draw(Scene& scene, EditorState& state) {
+    if (!state.showInspector) {
+        return;
+    }
+
+    ImGui::Begin("Inspector", &state.showInspector);
+
+    // Gizmo ツールバー
+    ImGui::Checkbox("Gizmo", &state.enableGizmo);
+    if (state.enableGizmo) {
+        ImGui::SameLine();
+        if (ImGui::RadioButton("Move[1]", state.gizmoOp == ImGuizmo::TRANSLATE)) state.gizmoOp = ImGuizmo::TRANSLATE;
+        ImGui::SameLine();
+        if (ImGui::RadioButton("Rot[2]", state.gizmoOp == ImGuizmo::ROTATE)) state.gizmoOp = ImGuizmo::ROTATE;
+        ImGui::SameLine();
+        if (ImGui::RadioButton("Scale[3]", state.gizmoOp == ImGuizmo::SCALE)) state.gizmoOp = ImGuizmo::SCALE;
+
+        if (state.gizmoOp != ImGuizmo::SCALE) {
+            if (ImGui::RadioButton("Local", state.gizmoMode == ImGuizmo::LOCAL)) state.gizmoMode = ImGuizmo::LOCAL;
+            ImGui::SameLine();
+            if (ImGui::RadioButton("World", state.gizmoMode == ImGuizmo::WORLD)) state.gizmoMode = ImGuizmo::WORLD;
+        }
+    }
+    ImGui::Separator();
+
+    if (!scene.IsValid(state.selectedEntity)) {
+        ImGui::TextDisabled("Hierarchy から Entity を選択してください");
+        ImGui::End();
+        return;
+    }
+
+    const EntityId id = state.selectedEntity;
+    auto* h  = scene.GetHierarchy(id);
+    auto* tr = scene.GetTransform(id);
+
+    if (h) {
+        ImGui::Checkbox("##active", &h->active);
+        ImGui::SameLine();
+        char nameBuf[128]{};
+        strncpy_s(nameBuf, sizeof(nameBuf), h->name.c_str(), _TRUNCATE);
+        if (ImGui::InputText("Name", nameBuf, sizeof(nameBuf))) {
+            h->name = nameBuf;
+        }
+        ImGui::TextDisabled("Entity ID: %u", id);
+        if (h->parent != kInvalidEntity) {
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Unparent (Root)")) {
+                scene.SetParent(id, kInvalidEntity);
+            }
+        }
+    }
+
+    if (tr && ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
+        XMFLOAT3 pos   = tr->position;
+        XMFLOAT3 euler = tr->rotationEulerDeg;
+        XMFLOAT3 scl   = tr->scale;
+
+        if (ImGui::DragFloat3("Position", &pos.x, 0.05f)) {
+            scene.SetPosition(id, pos);
+        }
+        if (ImGui::DragFloat3("Rotation (Deg)", &euler.x, 1.0f)) {
+            scene.SetRotationEulerDeg(id, euler);
+        }
+        if (ImGui::DragFloat3("Scale", &scl.x, 0.05f, 0.001f, 20.0f)) {
+            scene.SetScale(id, scl);
+        }
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+            ImGui::SetTooltip("非一様スケール時も WorldInvTranspose により法線が正しく保たれます");
+        }
+        if (ImGui::Button("Reset Transform")) {
+            scene.SetPosition(id, { 0.0f, 0.0f, 0.0f });
+            scene.SetRotationEulerDeg(id, { 0.0f, 0.0f, 0.0f });
+            scene.SetScale(id, { 1.0f, 1.0f, 1.0f });
+        }
+    }
+
+    if (auto* mr = scene.GetMeshRenderer(id)) {
+        if (ImGui::CollapsingHeader("MeshRenderer (Node Material)", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::ColorEdit3("Albedo (Tint)", &mr->albedo.x);
+            ImGui::SliderFloat("Metallic", &mr->metallic, 0.0f, 1.0f);
+            ImGui::SliderFloat("Roughness", &mr->roughness, 0.04f, 1.0f);
+
+            const char* lidItems[] = { "0: Standard PBR", "1: Chara (2.5D Pitch)" };
+            int lid = static_cast<int>(mr->lightingId);
+            if (ImGui::Combo("Lighting ID", &lid, lidItems, 2)) {
+                mr->lightingId = static_cast<uint32_t>(lid);
+            }
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+                ImGui::SetTooltip("1 にすると 2.5D モード時にライト仰角補正が適用されます");
+            }
+
+            bool hasOutline = (mr->outlineMask != 0);
+            if (ImGui::Checkbox("Outline Mask", &hasOutline)) {
+                mr->outlineMask = hasOutline ? 1u : 0u;
+            }
+            ImGui::SameLine();
+            ImGui::Checkbox("Cast Shadow", &mr->castShadow);
+
+            ImGui::Checkbox("Use Textures", &mr->useTextures);
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+                ImGui::SetTooltip("OFF にするとテクスチャを無視して上の Albedo / Metallic / Roughness で単色描画します");
+            }
+
+            if (ImGui::Button("Assign Albedo Texture...")) {
+                std::string pickedGuid;
+                if (auto srv = PickTextureFile(state.hwnd, state.device, state.context, state.assetDb, true, pickedGuid)) {
+                    mr->overrideAlbedoSrv  = srv;
+                    mr->overrideAlbedoGuid = pickedGuid;
+                    mr->useTextures        = true;
+                }
+            }
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+                ImGui::SetTooltip("このノード専用の上書き Albedo テクスチャを設定します（他ノードには影響しません）");
+            }
+            if (mr->overrideAlbedoSrv) {
+                ImGui::SameLine();
+                if (ImGui::Button("Clear Tex")) {
+                    mr->overrideAlbedoSrv.Reset();
+                    mr->overrideAlbedoGuid.clear();
+                }
+            }
+
+            if (mr->materials.empty()) {
+                int mid = static_cast<int>(mr->materialId);
+                if (ImGui::BeginCombo("Shading Model", GetShadingModelName(static_cast<MaterialShadingModel>(mid)))) {
+                    for (int m = 0; m < static_cast<int>(MaterialShadingModel::Count); ++m) {
+                        const bool selected = (mid == m);
+                        if (ImGui::Selectable(GetShadingModelName(static_cast<MaterialShadingModel>(m)), selected)) {
+                            mr->materialId = static_cast<uint32_t>(m);
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+                if (ImGui::Button("+ Create Material Slot")) {
+                    auto mat = std::make_shared<Material>();
+                    mat->name         = "CustomMaterial";
+                    mat->shadingModel = static_cast<MaterialShadingModel>(mr->materialId);
+                    mat->baseColor    = mr->albedo;
+                    mat->metallic     = mr->metallic;
+                    mat->roughness    = mr->roughness;
+                    mat->albedoSrv    = mr->overrideAlbedoSrv;
+                    mr->materials.push_back(std::move(mat));
+                    mr->albedo    = { 1.0f, 1.0f, 1.0f };
+                    mr->metallic  = 1.0f;
+                    mr->roughness = 1.0f;
+                }
+            } else {
+                ImGui::Separator();
+                ImGui::Text("Material Slots (%zu)", mr->materials.size());
+                for (size_t si = 0; si < mr->materials.size(); ++si) {
+                    auto& mat = mr->materials[si];
+                    if (!mat) {
+                        continue;
+                    }
+                    ImGui::PushID(static_cast<int>(si));
+                    const long refCount = mat.use_count();
+                    std::string headerLabel = "Slot[" + std::to_string(si) + "] " + mat->name;
+                    if (refCount > 1) {
+                        headerLabel += " (Shared x" + std::to_string(refCount) + ")";
+                    }
+                    if (ImGui::TreeNodeEx(headerLabel.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+                        if (refCount > 1) {
+                            if (ImGui::SmallButton("Make Unique")) {
+                                mat = mat->Clone();
+                            }
+                            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+                                ImGui::SetTooltip("共有中のマテリアルを複製し、このノード専用の独立インスタンスにします");
+                            }
+                        }
+
+                        int smIdx = static_cast<int>(mat->shadingModel);
+                        if (ImGui::BeginCombo("Shading Model", GetShadingModelName(mat->shadingModel))) {
+                            for (int m = 0; m < static_cast<int>(MaterialShadingModel::Count); ++m) {
+                                const auto candidate = static_cast<MaterialShadingModel>(m);
+                                if (ImGui::Selectable(GetShadingModelName(candidate), smIdx == m)) {
+                                    mat->shadingModel = candidate;
+                                }
+                            }
+                            ImGui::EndCombo();
+                        }
+
+                        ImGui::ColorEdit3("Base Color", &mat->baseColor.x);
+                        ImGui::SliderFloat("Mat Metallic", &mat->metallic, 0.0f, 1.0f);
+                        ImGui::SliderFloat("Mat Roughness", &mat->roughness, 0.04f, 1.0f);
+                        ImGui::DragFloat2("UV Scale", &mat->uvScale.x, 0.05f, 0.01f, 32.0f);
+                        ImGui::DragFloat2("UV Offset", &mat->uvOffset.x, 0.01f, -10.0f, 10.0f);
+
+                        // 選択中の Shading Model 固有パラメータのみ表示
+                        switch (mat->shadingModel) {
+                        case MaterialShadingModel::MatCapClay:
+                            ImGui::Separator();
+                            ImGui::ColorEdit3("Clay Base Color", &mat->clayBaseColor.x);
+                            ImGui::SliderFloat("Clay Rim Power", &mat->clayRimPower, 0.5f, 8.0f);
+                            break;
+                        case MaterialShadingModel::Hologram:
+                            ImGui::Separator();
+                            ImGui::ColorEdit3("Hologram Color", &mat->hologramColor.x);
+                            ImGui::SliderFloat("Scan Freq", &mat->hologramScanFreq, 2.0f, 80.0f);
+                            ImGui::SliderFloat("Scan Speed", &mat->hologramSpeed, 0.0f, 15.0f);
+                            ImGui::SliderFloat("Dither Alpha Cut", &mat->hologramDither, 0.0f, 0.9f);
+                            break;
+                        case MaterialShadingModel::RimAnime:
+                            ImGui::Separator();
+                            ImGui::ColorEdit3("Anime Rim Color", &mat->animeRimColor.x);
+                            ImGui::SliderFloat("Anime Rim Power", &mat->animeRimPower, 0.5f, 8.0f);
+                            ImGui::SliderFloat("Anime Rim Intensity", &mat->animeRimIntensity, 0.0f, 5.0f);
+                            break;
+                        case MaterialShadingModel::SubsurfaceScattering:
+                            ImGui::Separator();
+                            ImGui::ColorEdit3("SSS Color", &mat->sssColor.x);
+                            ImGui::SliderFloat("SSS Wrap", &mat->sssWrap, 0.05f, 1.0f);
+                            ImGui::SliderFloat("SSS Strength", &mat->sssStrength, 0.0f, 3.0f);
+                            break;
+                        case MaterialShadingModel::Painterly:
+                            ImGui::Separator();
+                            ImGui::SliderFloat("Color Bands", &mat->painterlyBands, 2.0f, 12.0f);
+                            ImGui::SliderFloat("Brush Size (px)", &mat->painterlyBrushScale, 2.0f, 48.0f);
+                            ImGui::SliderFloat("Brush Jitter", &mat->painterlyJitter, 0.0f, 1.0f);
+                            break;
+                        case MaterialShadingModel::ComicHalftone:
+                            ImGui::Separator();
+                            ImGui::ColorEdit3("Ink Color", &mat->comicInkColor.x);
+                            ImGui::SliderFloat("Dot Scale (px)", &mat->comicDotScale, 4.0f, 24.0f);
+                            ImGui::SliderFloat("Dot Threshold", &mat->comicDotThreshold, 0.1f, 0.95f);
+                            ImGui::SliderFloat("Hatch Scale (px)", &mat->comicHatchScale, 3.0f, 20.0f);
+                            ImGui::SliderFloat("Hatch Threshold", &mat->comicHatchThreshold, 0.05f, 0.8f);
+                            break;
+                        default:
+                            break;
+                        }
+
+                        auto drawTexRow = [&](
+                            const char* label,
+                            Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>& srv,
+                            std::string& texGuid,
+                            bool isSrgb
+                        ) {
+                            ImGui::PushID(label);
+                            ImGui::Text("%s: %s", label, srv ? "Assigned" : "None");
+                            if (state.assetDb && ImGui::BeginDragDropTarget()) {
+                                if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_GUID")) {
+                                    const std::string droppedGuid(static_cast<const char*>(payload->Data));
+                                    if (const auto* rec = state.assetDb->FindByGuid(droppedGuid); rec && rec->type == AssetType::Texture) {
+                                        if (auto loaded = state.assetDb->LoadTextureByGuid(droppedGuid, isSrgb)) {
+                                            srv             = loaded;
+                                            texGuid         = droppedGuid;
+                                            mr->useTextures = true;
+                                        }
+                                    }
+                                }
+                                ImGui::EndDragDropTarget();
+                            }
+                            ImGui::SameLine();
+                            if (ImGui::SmallButton("Change...")) {
+                                std::string pickedGuid;
+                                if (auto picked = PickTextureFile(state.hwnd, state.device, state.context, state.assetDb, isSrgb, pickedGuid)) {
+                                    srv             = picked;
+                                    texGuid         = pickedGuid;
+                                    mr->useTextures = true;
+                                }
+                            }
+                            if (srv) {
+                                ImGui::SameLine();
+                                if (ImGui::SmallButton("Clear")) {
+                                    srv.Reset();
+                                    texGuid.clear();
+                                }
+                            }
+                            ImGui::PopID();
+                        };
+
+                        drawTexRow("Albedo Tex", mat->albedoSrv, mat->albedoTexGuid, true);
+                        drawTexRow("Normal Tex", mat->normalSrv, mat->normalTexGuid, false);
+                        drawTexRow("MR Tex    ", mat->metallicRoughnessSrv, mat->mrTexGuid, false);
+
+                        ImGui::TreePop();
+                    }
+                    ImGui::PopID();
+                }
+            }
+
+            if (mr->mesh) {
+                const auto& mats = mr->mesh->GetMaterials();
+                for (size_t mi = 0; mi < mats.size(); ++mi) {
+                    const auto& m = mats[mi];
+                    ImGui::TextDisabled("AssetMat[%zu] %s | UV Ch:%d (Sets:%u) Range:(%.2f,%.2f)-(%.2f,%.2f)",
+                        mi, m.name.c_str(), m.uvChannel, m.uvSetCount,
+                        m.uvMin.x, m.uvMin.y, m.uvMax.x, m.uvMax.y);
+                }
+            }
+        }
+    }
+
+    if (auto* lc = scene.GetLight(id)) {
+        if (ImGui::CollapsingHeader("LightComponent", ImGuiTreeNodeFlags_DefaultOpen)) {
+            const char* typeNames[] = { "Directional", "Point", "Spot" };
+            int typeIdx = static_cast<int>(lc->type);
+            if (ImGui::Combo("Light Type", &typeIdx, typeNames, 3)) {
+                lc->type = static_cast<LightType>(typeIdx);
+            }
+            ImGui::ColorEdit3("Light Color", &lc->color.x);
+            ImGui::SliderFloat("Light Intensity", &lc->intensity, 0.0f, 20.0f);
+            if (lc->type != LightType::Directional) {
+                ImGui::SliderFloat("Light Range", &lc->range, 0.5f, 30.0f);
+            }
+            if (lc->type == LightType::Spot) {
+                ImGui::SliderFloat("Inner Deg", &lc->innerDeg, 1.0f, 80.0f);
+                ImGui::SliderFloat("Outer Deg", &lc->outerDeg, 2.0f, 89.0f);
+            }
+
+            ImGui::Separator();
+            bool maskAll = (lc->lightingMask == 0);
+            if (ImGui::Checkbox("Lighting Mask: All (0)", &maskAll)) {
+                lc->lightingMask = maskAll ? 0u : 0x3u;
+            }
+            if (!maskAll) {
+                const char* maskLabels[4] = { "ID 0 (PBR)", "ID 1 (Chara)", "ID 2", "ID 3" };
+                for (int bit = 0; bit < 4; ++bit) {
+                    bool on = ((lc->lightingMask & (1u << bit)) != 0);
+                    if (ImGui::Checkbox(maskLabels[bit], &on)) {
+                        if (on) {
+                            lc->lightingMask |= (1u << bit);
+                        } else {
+                            lc->lightingMask &= ~(1u << bit);
+                        }
+                    }
+                    if (bit < 3) {
+                        ImGui::SameLine();
+                    }
+                }
+            }
+        }
+    }
+
+    ImGui::End();
+}

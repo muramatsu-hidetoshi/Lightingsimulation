@@ -20,24 +20,32 @@ bool LightingPass::Initialize(ID3D11Device* device, ID3D11DeviceContext* context
         return false;
     }
 
-    // StructuredBuffer<LightData> 用動的バッファ作成
-    D3D11_BUFFER_DESC lbDesc{};
-    lbDesc.ByteWidth           = sizeof(LightData) * kMaxLights;
-    lbDesc.Usage               = D3D11_USAGE_DYNAMIC;
-    lbDesc.BindFlags           = D3D11_BIND_SHADER_RESOURCE;
-    lbDesc.CPUAccessFlags      = D3D11_CPU_ACCESS_WRITE;
-    lbDesc.MiscFlags           = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
-    lbDesc.StructureByteStride = sizeof(LightData);
-    if (FAILED(device->CreateBuffer(&lbDesc, nullptr, &m_lightBuffer))) {
-        return false;
-    }
+    auto createStructuredBuffer = [&](
+        UINT stride,
+        UINT maxCount,
+        Microsoft::WRL::ComPtr<ID3D11Buffer>& outBuf,
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>& outSrv
+    ) -> bool {
+        D3D11_BUFFER_DESC desc{};
+        desc.ByteWidth           = stride * maxCount;
+        desc.Usage               = D3D11_USAGE_DYNAMIC;
+        desc.BindFlags           = D3D11_BIND_SHADER_RESOURCE;
+        desc.CPUAccessFlags      = D3D11_CPU_ACCESS_WRITE;
+        desc.MiscFlags           = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+        desc.StructureByteStride = stride;
+        if (FAILED(device->CreateBuffer(&desc, nullptr, &outBuf))) {
+            return false;
+        }
+        D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc{};
+        srvDesc.Format              = DXGI_FORMAT_UNKNOWN;
+        srvDesc.ViewDimension       = D3D11_SRV_DIMENSION_BUFFER;
+        srvDesc.Buffer.FirstElement = 0;
+        srvDesc.Buffer.NumElements  = maxCount;
+        return SUCCEEDED(device->CreateShaderResourceView(outBuf.Get(), &srvDesc, &outSrv));
+    };
 
-    D3D11_SHADER_RESOURCE_VIEW_DESC lbSrvDesc{};
-    lbSrvDesc.Format              = DXGI_FORMAT_UNKNOWN;
-    lbSrvDesc.ViewDimension       = D3D11_SRV_DIMENSION_BUFFER;
-    lbSrvDesc.Buffer.FirstElement = 0;
-    lbSrvDesc.Buffer.NumElements  = kMaxLights;
-    if (FAILED(device->CreateShaderResourceView(m_lightBuffer.Get(), &lbSrvDesc, &m_lightBufferSrv))) {
+    if (!createStructuredBuffer(sizeof(LightData), kMaxLights, m_lightBuffer, m_lightBufferSrv) ||
+        !createStructuredBuffer(sizeof(MaterialInstanceData), kMaxMaterialInstances, m_materialBuffer, m_materialBufferSrv)) {
         return false;
     }
 
@@ -103,6 +111,15 @@ void LightingPass::Execute(RenderContext& ctx) {
         }
     }
 
+    const UINT matCount = static_cast<UINT>(std::min<size_t>(ctx.materialInstances.size(), kMaxMaterialInstances));
+    if (matCount > 0) {
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        if (SUCCEEDED(context->Map(m_materialBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+            std::memcpy(mapped.pData, ctx.materialInstances.data(), sizeof(MaterialInstanceData) * matCount);
+            context->Unmap(m_materialBuffer.Get(), 0);
+        }
+    }
+
     ctx.hdrAIsCurrent = true;
     ID3D11RenderTargetView* rtv = ctx.GetCurrentHDR().GetRtv();
     context->OMSetRenderTargets(1, &rtv, nullptr);
@@ -136,12 +153,15 @@ void LightingPass::Execute(RenderContext& ctx) {
     cb.toonIndirectSat      = ctx.toonIndirectSat;
     cb.charaLightPitchScale = ctx.charaLightPitchScale;
     cb.toonShadowTint       = ctx.toonShadowTint;
+
+    cb.view = ctx.view;
+    cb.time = ctx.time;
     Dx11Helpers::UpdateConstantBuffer(context, m_constantBuffer.Get(), cb);
 
     ID3D11Buffer* psCB = m_constantBuffer.Get();
     context->PSSetConstantBuffers(0, 1, &psCB);
 
-    ID3D11ShaderResourceView* srvs[11] = {
+    ID3D11ShaderResourceView* srvs[12] = {
         ctx.rt0AlbedoMetallic.GetSrv(),
         ctx.rt1NormalRoughness.GetSrv(),
         ctx.rt2Ids.GetSrv(),
@@ -153,8 +173,9 @@ void LightingPass::Execute(RenderContext& ctx) {
         m_ibl.GetPrefilterSrv(),
         m_ibl.GetBrdfLutSrv(),
         m_ibl.GetEnvMapSrv(),
+        m_materialBufferSrv.Get(),
     };
-    context->PSSetShaderResources(0, 11, srvs);
+    context->PSSetShaderResources(0, 12, srvs);
 
     ID3D11SamplerState* samplers[2] = { m_shadowSampler.Get(), m_linearClampSampler.Get() };
     context->PSSetSamplers(0, 2, samplers);

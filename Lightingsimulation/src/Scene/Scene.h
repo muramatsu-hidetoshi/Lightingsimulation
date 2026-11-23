@@ -10,6 +10,7 @@ struct RenderContext;
 class Scene {
 public:
     EntityId CreateEntity(const std::string& name);
+    EntityId DuplicateEntity(EntityId sourceId);
     void     DestroyEntity(EntityId id);
     void     Clear();
 
@@ -49,7 +50,8 @@ public:
     bool IsActiveInHierarchy(EntityId id) const;
 
 private:
-    void UpdateTransformRecursive(EntityId id, const DirectX::XMMATRIX& parentWorld, bool parentDirty);
+    EntityId DuplicateEntityRecursive(EntityId sourceId, EntityId newParent);
+    void     UpdateTransformRecursive(EntityId id, const DirectX::XMMATRIX& parentWorld, bool parentDirty);
 
     EntityId                                      m_nextId = 1;
     std::vector<EntityId>                         m_entities;
