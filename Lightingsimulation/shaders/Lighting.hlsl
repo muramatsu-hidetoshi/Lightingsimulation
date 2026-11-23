@@ -62,7 +62,6 @@ cbuffer LightingCB : register(b0) {
     float    gToonSoftness;
     float    gToonShadowFloor;
     float    gToonIndirectSat;
-    float    gCharaLightPitchScale;
     float2   gPad2;
     float3   gToonShadowTint;
     float    gPad3;
@@ -70,6 +69,9 @@ cbuffer LightingCB : register(b0) {
     float4x4 gView;
     float    gTime;
     float3   gPadEnd;
+
+    float4   gLayerScale[8]; // x: directScale, y: iblScale, z: shadowStrength, w: pitchScale
+    float4   gLayerTint[8];  // xyz: tintColor
 };
 
 Texture2D<float4>                      gAlbedoMetallic  : register(t0);
@@ -196,7 +198,10 @@ float4 PSMain(VSOutput input) : SV_Target0 {
     uint   materialId = rt2.r;
     uint   lightingId = rt2.g;
     uint   matIdx     = min(rt2.a, 255u);
+    uint   layerIdx   = min(lightingId, 7u);
     MaterialInstanceData matData = gMaterials[matIdx];
+    float4 layerScale = gLayerScale[layerIdx];
+    float3 layerTint  = gLayerTint[layerIdx].rgb;
 
     float3 worldPos = ReconstructWorldPos(input.uv, depth);
     float3 V = normalize(gCameraPos - worldPos);
@@ -286,9 +291,9 @@ float4 PSMain(VSOutput input) : SV_Target0 {
             continue;
         }
 
-        // 2.5D: キャラクター (LightingID == 1) のライト仰角を寝かせる補正
-        if (lightingId == 1u && effToonBlend > 0.0) {
-            L.y *= lerp(1.0, gCharaLightPitchScale, effToonBlend);
+        // 2.5D: レイヤーごとのライト仰角を寝かせる補正
+        if (effToonBlend > 0.0) {
+            L.y *= lerp(1.0, layerScale.w, effToonBlend);
             L = normalize(L);
         }
 
@@ -310,7 +315,8 @@ float4 PSMain(VSOutput input) : SV_Target0 {
         float3 kD       = (1.0 - F) * (1.0 - metallic);
         float3 diffuse  = kD * albedo / PI;
 
-        float shadow = (light.shadowIndex >= 0) ? ComputeShadowFactor(worldPos, N) : 1.0;
+        float rawShadow = (light.shadowIndex >= 0) ? ComputeShadowFactor(worldPos, N) : 1.0;
+        float shadow    = lerp(1.0, rawShadow, layerScale.z);
 
         // 2.5D / RimAnime: Diffuse のみ階調化カーブ＋影色ティントを適用
         float  toonStep    = smoothstep(gToonThreshold - gToonSoftness, gToonThreshold + gToonSoftness, NdotL);
@@ -369,7 +375,7 @@ float4 PSMain(VSOutput input) : SV_Target0 {
         extraEmissive += matData.animeRimColor * rim * matData.animeRimIntensity;
     }
 
-    float3 finalColor = directTotal + ambient + extraEmissive;
+    float3 finalColor = (directTotal * layerScale.x + ambient * layerScale.y) * layerTint + extraEmissive;
 
     // 8: Painterly の最終色ポスタリゼーション
     if (isPainterly) {

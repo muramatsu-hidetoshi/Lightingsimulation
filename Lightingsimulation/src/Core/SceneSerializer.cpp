@@ -20,6 +20,18 @@ using namespace DirectX;
 namespace {
 
 nlohmann::json SerializeRenderSettings(const RenderContext& ctx, const PipelinePasses& passes) {
+    nlohmann::json layersJson = nlohmann::json::array();
+    for (const auto& l : ctx.lightingLayers) {
+        layersJson.push_back(nlohmann::json{
+            { "name",           l.name },
+            { "directScale",    l.directScale },
+            { "iblScale",       l.iblScale },
+            { "shadowStrength", l.shadowStrength },
+            { "pitchScale",     l.pitchScale },
+            { "tintColor",      l.tintColor },
+        });
+    }
+
     return nlohmann::json{
         { "shadowEnabled",       passes.shadow ? passes.shadow->enabled : true },
         { "ssaoEnabled",         passes.ssao ? passes.ssao->enabled : true },
@@ -35,8 +47,8 @@ nlohmann::json SerializeRenderSettings(const RenderContext& ctx, const PipelineP
         { "toonSoftness",        ctx.toonSoftness },
         { "toonShadowFloor",     ctx.toonShadowFloor },
         { "toonIndirectSat",     ctx.toonIndirectSat },
-        { "charaLightPitchScale",ctx.charaLightPitchScale },
         { "toonShadowTint",      ctx.toonShadowTint },
+        { "lightingLayers",      std::move(layersJson) },
         { "shadowBias",          ctx.shadowBias },
         { "shadowNormalBias",    ctx.shadowNormalBias },
         { "shadowPcf",           ctx.shadowPcf },
@@ -88,8 +100,22 @@ void DeserializeRenderSettings(const nlohmann::json& j, RenderContext& ctx, cons
     ctx.toonSoftness         = JsonUtil::GetOr<float>(j, "toonSoftness", ctx.toonSoftness);
     ctx.toonShadowFloor      = JsonUtil::GetOr<float>(j, "toonShadowFloor", ctx.toonShadowFloor);
     ctx.toonIndirectSat      = JsonUtil::GetOr<float>(j, "toonIndirectSat", ctx.toonIndirectSat);
-    ctx.charaLightPitchScale = JsonUtil::GetOr<float>(j, "charaLightPitchScale", ctx.charaLightPitchScale);
     ctx.toonShadowTint       = JsonUtil::GetOr<XMFLOAT3>(j, "toonShadowTint", ctx.toonShadowTint);
+    if (j.contains("charaLightPitchScale")) {
+        ctx.lightingLayers[1].pitchScale = JsonUtil::GetOr<float>(j, "charaLightPitchScale", ctx.lightingLayers[1].pitchScale);
+    }
+    if (j.contains("lightingLayers") && j["lightingLayers"].is_array()) {
+        const auto& arr = j["lightingLayers"];
+        for (size_t i = 0; i < (std::min)(arr.size(), RenderContext::kMaxLightingLayers); ++i) {
+            auto& l = ctx.lightingLayers[i];
+            l.name           = JsonUtil::GetOr<std::string>(arr[i], "name", l.name);
+            l.directScale    = JsonUtil::GetOr<float>(arr[i], "directScale", l.directScale);
+            l.iblScale       = JsonUtil::GetOr<float>(arr[i], "iblScale", l.iblScale);
+            l.shadowStrength = JsonUtil::GetOr<float>(arr[i], "shadowStrength", l.shadowStrength);
+            l.pitchScale     = JsonUtil::GetOr<float>(arr[i], "pitchScale", l.pitchScale);
+            l.tintColor      = JsonUtil::GetOr<XMFLOAT3>(arr[i], "tintColor", l.tintColor);
+        }
+    }
     ctx.shadowBias           = JsonUtil::GetOr<float>(j, "shadowBias", ctx.shadowBias);
     ctx.shadowNormalBias     = JsonUtil::GetOr<float>(j, "shadowNormalBias", ctx.shadowNormalBias);
     ctx.shadowPcf            = JsonUtil::GetOr<bool>(j, "shadowPcf", ctx.shadowPcf);
@@ -121,6 +147,31 @@ void DeserializeRenderSettings(const nlohmann::json& j, RenderContext& ctx, cons
     ctx.chromaticAberration  = JsonUtil::GetOr<float>(j, "chromaticAberration", ctx.chromaticAberration);
 }
 
+void UpdateCurrentSceneTracking(const std::filesystem::path& filePath, EditorState& state) {
+    state.currentScenePath = JsonUtil::PathToUtf8(filePath);
+    std::string fn = JsonUtil::PathToUtf8(filePath.filename());
+    const std::string suffix = ".scene.json";
+    if (fn.size() > suffix.size() && fn.ends_with(suffix)) {
+        fn.erase(fn.size() - suffix.size());
+    }
+    if (!fn.empty()) {
+        state.currentSceneName = fn;
+    }
+
+    state.currentSceneGuid.clear();
+    if (state.assetDb) {
+        state.assetDb->Refresh();
+        std::error_code ec;
+        const auto rel = std::filesystem::relative(filePath, state.assetDb->GetAssetsRoot(), ec);
+        if (!ec) {
+            if (const auto* rec = state.assetDb->FindByRelativePath(rel)) {
+                state.currentSceneGuid = rec->guid;
+            }
+        }
+    }
+    SceneSerializer::SaveEditorSettings("editor_settings.json", state);
+}
+
 } // namespace
 
 bool SceneSerializer::SaveScene(
@@ -128,7 +179,7 @@ bool SceneSerializer::SaveScene(
     const Scene& scene,
     const RenderContext& ctx,
     const PipelinePasses& passes,
-    const EditorState& state,
+    EditorState& state,
     std::string& outError
 ) {
     nlohmann::json root;
@@ -218,9 +269,7 @@ bool SceneSerializer::SaveScene(
         outError = "Failed to write scene JSON file.";
         return false;
     }
-    if (state.assetDb) {
-        state.assetDb->Refresh();
-    }
+    UpdateCurrentSceneTracking(filePath, state);
     outError.clear();
     return true;
 }
@@ -390,6 +439,53 @@ bool SceneSerializer::LoadScene(
     }
 
     scene.UpdateTransforms();
+    UpdateCurrentSceneTracking(filePath, state);
     outError.clear();
     return true;
+}
+
+bool SceneSerializer::SaveEditorSettings(
+    const std::filesystem::path& settingsPath,
+    const EditorState& state
+) {
+    nlohmann::json j{
+        { "version",       1 },
+        { "lastSceneGuid", state.currentSceneGuid },
+        { "lastScenePath", state.currentScenePath },
+    };
+    return JsonUtil::SaveToFile(settingsPath, j);
+}
+
+bool SceneSerializer::LoadLastSceneOnStartup(
+    const std::filesystem::path& settingsPath,
+    Scene& scene,
+    RenderContext& ctx,
+    const PipelinePasses& passes,
+    EditorState& state
+) {
+    nlohmann::json j;
+    if (!JsonUtil::LoadFromFile(settingsPath, j) || !j.is_object()) {
+        return false;
+    }
+
+    const std::string lastGuid = JsonUtil::GetOr<std::string>(j, "lastSceneGuid", "");
+    const std::string lastPath = JsonUtil::GetOr<std::string>(j, "lastScenePath", "");
+
+    std::filesystem::path targetPath;
+    if (state.assetDb && !lastGuid.empty()) {
+        targetPath = state.assetDb->ResolvePath(lastGuid);
+    }
+    if ((targetPath.empty() || !std::filesystem::exists(targetPath)) && !lastPath.empty()) {
+        targetPath = JsonUtil::Utf8ToPath(lastPath);
+    }
+    if (targetPath.empty() || !std::filesystem::exists(targetPath)) {
+        return false;
+    }
+
+    std::string err;
+    if (LoadScene(targetPath, scene, ctx, passes, state, err)) {
+        state.presetStatus = "Restored: " + JsonUtil::PathToUtf8(targetPath.filename());
+        return true;
+    }
+    return false;
 }

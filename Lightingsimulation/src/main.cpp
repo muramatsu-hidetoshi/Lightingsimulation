@@ -16,6 +16,7 @@
 
 #include "Core/AssetDatabase.h"
 #include "Core/PresetManager.h"
+#include "Core/SceneSerializer.h"
 #include "Graphics/RenderContext.h"
 #include "Graphics/Mesh.h"
 #include "Scene/Scene.h"
@@ -478,6 +479,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     }
 
     editorState.selectedEntity = editorState.mainObjId;
+    SceneSerializer::LoadLastSceneOnStartup("editor_settings.json", g_scene, g_renderCtx, passes, editorState);
 
     MSG msg{};
     while (msg.message != WM_QUIT) {
@@ -562,7 +564,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         // UI パネル描画
         ControlPanel::Draw(g_scene, g_renderCtx, editorState, passes, io);
         HierarchyPanel::Draw(g_scene, editorState);
-        InspectorPanel::Draw(g_scene, editorState);
+        InspectorPanel::Draw(g_scene, g_renderCtx, editorState);
         ProjectPanel::Draw(g_scene, g_renderCtx, editorState, passes);
 
         // Gizmo 描画・操作 (選択中 Entity の WorldMatrix を操作し、親逆行列で Local へ書き戻す)
@@ -630,6 +632,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
         g_dx11.swapChain->Present(1, 0);
     }
+
+    SceneSerializer::SaveEditorSettings("editor_settings.json", editorState);
 
     // ImGui 終了処理
     ImGui_ImplDX11_Shutdown();

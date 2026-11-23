@@ -1,13 +1,13 @@
 {
   "editor": {
-    "cameraDistance": 6.0,
-    "cameraPitch": 0.3560010492801666,
+    "cameraDistance": 7.5,
+    "cameraPitch": 0.25199952721595764,
     "cameraTarget": [
       0.0,
       0.6000000238418579,
       0.0
     ],
-    "cameraYaw": -0.030000049620866776,
+    "cameraYaw": -0.48600107431411743,
     "floorId": 1,
     "lightPitch": 0.699999988079071,
     "lightYaw": -0.6000000238418579,
@@ -69,84 +69,21 @@
       "id": 2,
       "meshRenderer": {
         "albedo": [
-          1.0,
-          1.0,
-          1.0
+          0.8500000238418579,
+          0.25,
+          0.20000000298023224
         ],
         "castShadow": true,
         "lightingId": 1,
         "materialId": 1,
-        "materials": [
-          {
-            "albedoTexGuid": "",
-            "animeRimColor": [
-              1.0,
-              0.949999988079071,
-              0.8500000238418579
-            ],
-            "animeRimIntensity": 1.600000023841858,
-            "animeRimPower": 3.5,
-            "baseColor": [
-              0.8500000238418579,
-              0.25,
-              0.20000000298023224
-            ],
-            "clayBaseColor": [
-              0.7799999713897705,
-              0.7200000286102295,
-              0.6800000071525574
-            ],
-            "clayRimPower": 2.5,
-            "comicDotScale": 4.734000205993652,
-            "comicDotThreshold": 0.5600000023841858,
-            "comicHatchScale": 5.610000133514404,
-            "comicHatchThreshold": 0.29499998688697815,
-            "comicInkColor": [
-              0.05999999865889549,
-              0.05000000074505806,
-              0.07999999821186066
-            ],
-            "hologramColor": [
-              0.15000000596046448,
-              0.8500000238418579,
-              1.0
-            ],
-            "hologramDither": 0.44999998807907104,
-            "hologramScanFreq": 25.0,
-            "hologramSpeed": 3.0,
-            "metallic": 0.08699999749660492,
-            "mrTexGuid": "",
-            "name": "CustomMaterial",
-            "normalTexGuid": "",
-            "painterlyBands": 4.0,
-            "painterlyBrushScale": 18.0,
-            "painterlyJitter": 0.25,
-            "roughness": 0.3499999940395355,
-            "shadingModel": 9,
-            "sssColor": [
-              1.0,
-              0.25,
-              0.15000000596046448
-            ],
-            "sssStrength": 0.8500000238418579,
-            "sssWrap": 0.44999998807907104,
-            "uvOffset": [
-              0.0,
-              0.0
-            ],
-            "uvScale": [
-              1.0,
-              1.0
-            ]
-          }
-        ],
+        "materials": [],
         "meshSource": 1,
-        "metallic": 1.0,
+        "metallic": 0.10000000149011612,
         "modelGuid": "",
         "modelMeshIndex": -1,
         "outlineMask": 1,
         "overrideAlbedoGuid": "",
-        "roughness": 1.0,
+        "roughness": 0.3499999940395355,
         "useChecker": false,
         "useTextures": true
       },
@@ -183,7 +120,7 @@
         ],
         "innerDeg": 18.0,
         "intensity": 2.799999952316284,
-        "lightingMask": 0,
+        "lightingMask": 3,
         "outerDeg": 32.0,
         "range": 10.0,
         "shadowIndex": 0,
@@ -222,7 +159,7 @@
         ],
         "innerDeg": 18.0,
         "intensity": 6.0,
-        "lightingMask": 0,
+        "lightingMask": 255,
         "outerDeg": 32.0,
         "range": 8.0,
         "shadowIndex": -1,
@@ -248,22 +185,22 @@
     },
     {
       "hierarchy": {
-        "active": false,
+        "active": true,
         "name": "CoolSpotLight",
         "parent": 0
       },
       "id": 5,
       "light": {
         "color": [
-          0.3499999940395355,
-          0.75,
-          1.0
+          0.26046398282051086,
+          0.6428595185279846,
+          0.8818565607070923
         ],
-        "innerDeg": 18.0,
-        "intensity": 10.0,
-        "lightingMask": 0,
-        "outerDeg": 32.0,
-        "range": 12.0,
+        "innerDeg": 31.70400047302246,
+        "intensity": 13.482000350952148,
+        "lightingMask": 32,
+        "outerDeg": 33.347999572753906,
+        "range": 16.538000106811523,
         "shadowIndex": -1,
         "type": 2
       },
@@ -284,13 +221,120 @@
           1.0
         ]
       }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "Torus",
+        "parent": 0
+      },
+      "id": 6,
+      "meshRenderer": {
+        "albedo": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadow": true,
+        "lightingId": 5,
+        "materialId": 2,
+        "materials": [
+          {
+            "albedoTexGuid": "",
+            "animeRimColor": [
+              1.0,
+              0.949999988079071,
+              0.8500000238418579
+            ],
+            "animeRimIntensity": 1.600000023841858,
+            "animeRimPower": 3.5,
+            "baseColor": [
+              0.8500000238418579,
+              0.8500000238418579,
+              0.8799999952316284
+            ],
+            "clayBaseColor": [
+              0.7799999713897705,
+              0.7200000286102295,
+              0.6800000071525574
+            ],
+            "clayRimPower": 2.5,
+            "comicDotScale": 10.0,
+            "comicDotThreshold": 0.6499999761581421,
+            "comicHatchScale": 6.0,
+            "comicHatchThreshold": 0.3499999940395355,
+            "comicInkColor": [
+              0.05999999865889549,
+              0.05000000074505806,
+              0.07999999821186066
+            ],
+            "hologramColor": [
+              0.7721518874168396,
+              0.6175400614738464,
+              0.24109385907649994
+            ],
+            "hologramDither": 0.18799999356269836,
+            "hologramScanFreq": 28.525999069213867,
+            "hologramSpeed": 15.0,
+            "metallic": 0.5669999718666077,
+            "mrTexGuid": "",
+            "name": "CustomMaterial",
+            "normalTexGuid": "",
+            "painterlyBands": 4.0,
+            "painterlyBrushScale": 18.0,
+            "painterlyJitter": 0.25,
+            "roughness": 0.2540000081062317,
+            "shadingModel": 4,
+            "sssColor": [
+              1.0,
+              0.25,
+              0.15000000596046448
+            ],
+            "sssStrength": 0.8500000238418579,
+            "sssWrap": 0.44999998807907104,
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "uvScale": [
+              0.009999999776482582,
+              1.0
+            ]
+          }
+        ],
+        "meshSource": 9,
+        "metallic": 1.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 1.0,
+        "useChecker": false,
+        "useTextures": true
+      },
+      "transform": {
+        "position": [
+          -0.030235975980758667,
+          0.5338311195373535,
+          -0.0020122528076171875
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
     }
   ],
   "renderSettings": {
     "bloomEnabled": true,
     "bloomIntensity": 0.6000000238418579,
     "bloomThreshold": 1.0,
-    "charaLightPitchScale": 0.3499999940395355,
     "chromaticAberration": 0.0024999999441206455,
     "debugView": 0,
     "diffusionIntensity": 0.15000000596046448,
@@ -305,6 +349,104 @@
       1.0
     ],
     "iblIntensity": 1.0,
+    "lightingLayers": [
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Stage / Env",
+        "pitchScale": 1.0,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Character",
+        "pitchScale": 0.3499999940395355,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Chara_Face",
+        "pitchScale": 0.3499999940395355,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Chara_Hair",
+        "pitchScale": 0.3499999940395355,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Accent / Prop",
+        "pitchScale": 1.0,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.5789999961853027,
+        "iblScale": 1.2430000305175781,
+        "name": "VFX",
+        "pitchScale": 1.0,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Layer 6",
+        "pitchScale": 1.0,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Layer 7",
+        "pitchScale": 1.0,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    ],
     "outlineColor": [
       0.07999999821186066,
       0.05000000074505806,

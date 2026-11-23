@@ -16,7 +16,7 @@ public:
         const Scene& scene,
         const RenderContext& ctx,
         const PipelinePasses& passes,
-        const EditorState& state,
+        EditorState& state,
         std::string& outError
     );
 
@@ -27,5 +27,19 @@ public:
         const PipelinePasses& passes,
         EditorState& state,
         std::string& outError
+    );
+
+    /// 直前に開いていたシーン (GUID / パス) を設定ファイルへ保存・復元する。
+    static bool SaveEditorSettings(
+        const std::filesystem::path& settingsPath,
+        const EditorState& state
+    );
+
+    static bool LoadLastSceneOnStartup(
+        const std::filesystem::path& settingsPath,
+        Scene& scene,
+        RenderContext& ctx,
+        const PipelinePasses& passes,
+        EditorState& state
     );
 };

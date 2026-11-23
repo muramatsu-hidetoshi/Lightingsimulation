@@ -158,9 +158,8 @@ void ProjectPanel::Draw(
     }
 
     static std::filesystem::path currentRelDir;
-    static float                 tileSize     = 76.0f;
+    static float                 tileSize      = 76.0f;
     static char                  searchBuf[64] = "";
-    static char                  sceneNameBuf[64] = "default";
 
     // 上部ツールバー
     if (ImGui::Button("Import...")) {
@@ -195,11 +194,16 @@ void ProjectPanel::Draw(
     ImGui::SameLine();
     ImGui::TextDisabled("|");
     ImGui::SameLine();
+    char sceneNameBuf[64]{};
+    strncpy_s(sceneNameBuf, sizeof(sceneNameBuf), state.currentSceneName.c_str(), _TRUNCATE);
     ImGui::SetNextItemWidth(100.0f);
-    ImGui::InputText("##SceneName", sceneNameBuf, sizeof(sceneNameBuf));
+    if (ImGui::InputText("##SceneName", sceneNameBuf, sizeof(sceneNameBuf))) {
+        state.currentSceneName = sceneNameBuf;
+    }
     ImGui::SameLine();
     if (ImGui::Button("Save Scene")) {
-        const std::filesystem::path savePath = state.assetDb->GetAssetsRoot() / "Scenes" / (std::string(sceneNameBuf) + ".scene.json");
+        const std::string safeName = state.currentSceneName.empty() ? std::string("default") : state.currentSceneName;
+        const std::filesystem::path savePath = state.assetDb->GetAssetsRoot() / "Scenes" / (safeName + ".scene.json");
         std::string err;
         if (SceneSerializer::SaveScene(savePath, scene, ctx, passes, state, err)) {
             state.presetStatus = "Scene Saved: " + JsonUtil::PathToUtf8(savePath.filename());

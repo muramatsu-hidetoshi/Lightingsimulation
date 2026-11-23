@@ -174,10 +174,56 @@ void ControlPanel::Draw(
         Tip("2.5D時の影側の最低明るさ");
         ImGui::SliderFloat("Indirect Sat", &ctx.toonIndirectSat, 0.5f, 2.5f);
         Tip("2.5D時の間接光彩度ブースト");
-        ImGui::SliderFloat("Chara Pitch Scale", &ctx.charaLightPitchScale, 0.0f, 1.0f);
-        Tip("LightingID=1 のオブジェクトのみライト仰角を寝かせる係数");
         ImGui::ColorEdit3("Shadow Tint", &ctx.toonShadowTint.x);
         Tip("2.5D時の影側に乗せる色味");
+    }
+
+    if (ImGui::CollapsingHeader("Lighting Layers (ID 0..7)", ImGuiTreeNodeFlags_DefaultOpen)) {
+        static int  selectedLayer = 1;
+        static bool followSelectedEntity = true;
+        ImGui::Checkbox("Follow Selected Object", &followSelectedEntity);
+        if (followSelectedEntity && scene.IsValid(state.selectedEntity)) {
+            if (const auto* selMr = scene.GetMeshRenderer(state.selectedEntity)) {
+                selectedLayer = static_cast<int>((std::min)(selMr->lightingId, static_cast<uint32_t>(RenderContext::kMaxLightingLayers - 1)));
+            }
+        }
+
+        selectedLayer = std::clamp(selectedLayer, 0, static_cast<int>(RenderContext::kMaxLightingLayers) - 1);
+        const std::string previewLabel = std::to_string(selectedLayer) + ": " + ctx.lightingLayers[selectedLayer].name;
+        if (ImGui::BeginCombo("Edit Layer", previewLabel.c_str())) {
+            for (int i = 0; i < static_cast<int>(RenderContext::kMaxLightingLayers); ++i) {
+                const std::string itemLabel = std::to_string(i) + ": " + ctx.lightingLayers[i].name;
+                if (ImGui::Selectable(itemLabel.c_str(), selectedLayer == i)) {
+                    selectedLayer = i;
+                }
+            }
+            ImGui::EndCombo();
+        }
+
+        auto& layer = ctx.lightingLayers[selectedLayer];
+        char layerNameBuf[64]{};
+        strncpy_s(layerNameBuf, sizeof(layerNameBuf), layer.name.c_str(), _TRUNCATE);
+        if (ImGui::InputText("Layer Name", layerNameBuf, sizeof(layerNameBuf))) {
+            layer.name = layerNameBuf;
+        }
+        ImGui::SliderFloat("Direct Scale", &layer.directScale, 0.0f, 3.0f);
+        Tip("このレイヤーが受ける直接光の強さ倍率");
+        ImGui::SliderFloat("IBL Scale", &layer.iblScale, 0.0f, 3.0f);
+        Tip("このレイヤーが受ける間接光 (IBL) の強さ倍率");
+        ImGui::SliderFloat("Shadow Strength", &layer.shadowStrength, 0.0f, 1.0f);
+        Tip("0 にするとこのレイヤーに落ちるシャドウを軽減・無効化します");
+        ImGui::SliderFloat("Pitch Scale (2.5D)", &layer.pitchScale, 0.0f, 1.0f);
+        Tip("2.5D トゥーン時のライト仰角補正");
+        ImGui::ColorEdit3("Layer Tint", &layer.tintColor.x);
+        Tip("このレイヤーのライティング結果に掛ける色味補正");
+
+        if (ImGui::Button("Reset Layer")) {
+            layer.directScale    = 1.0f;
+            layer.iblScale       = 1.0f;
+            layer.shadowStrength = 1.0f;
+            layer.pitchScale     = (selectedLayer == 1 || selectedLayer == 2 || selectedLayer == 3) ? 0.35f : 1.0f;
+            layer.tintColor      = { 1.0f, 1.0f, 1.0f };
+        }
     }
 
     if (ImGui::CollapsingHeader("IBL & Sun Light", ImGuiTreeNodeFlags_DefaultOpen)) {

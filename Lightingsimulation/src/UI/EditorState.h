@@ -62,11 +62,14 @@ struct EditorState {
     float             lightYaw       = -0.6f;
     float             lightPitch     = 0.7f;
 
-    // プリセット管理
+    // プリセット・シーン管理
     char                     presetName[64] = "custom1";
     std::vector<std::string> presetFiles;
     int                      selectedPreset = 0;
     std::string              presetStatus;
+    std::string              currentSceneGuid;
+    std::string              currentScenePath;
+    std::string              currentSceneName = "default";
 };
 
 /// パス一覧への参照まとめ（ControlPanel 用）。

@@ -24,8 +24,19 @@ enum class DebugViewMode : int {
     SSAO,
 };
 
+/// ライティングレイヤー (LightingID 0..7) ごとの個別補正設定。
+struct LightingLayerConfig {
+    std::string       name = "Layer";
+    float             directScale    = 1.0f;
+    float             iblScale       = 1.0f;
+    float             shadowStrength = 1.0f;
+    float             pitchScale     = 1.0f;
+    DirectX::XMFLOAT3 tintColor{ 1.0f, 1.0f, 1.0f };
+};
+
 /// 各レンダリングパス間で共有される描画リソースとフレーム状態。
 struct RenderContext {
+    static constexpr size_t kMaxLightingLayers = 8;
     ID3D11Device*           device        = nullptr;
     ID3D11DeviceContext*    context       = nullptr;
     ID3D11RenderTargetView* backBufferRtv = nullptr;
@@ -91,8 +102,19 @@ struct RenderContext {
     float             toonSoftness         = 0.05f;
     float             toonShadowFloor      = 0.25f;
     float             toonIndirectSat      = 1.35f;
-    float             charaLightPitchScale = 0.35f;
     DirectX::XMFLOAT3 toonShadowTint{ 0.75f, 0.80f, 1.05f };
+
+    // ライティングレイヤー (ID 0..7)
+    std::array<LightingLayerConfig, kMaxLightingLayers> lightingLayers{{
+        { "Stage / Env",  1.0f, 1.0f, 1.0f, 1.0f,  { 1.0f, 1.0f, 1.0f } },
+        { "Character",    1.0f, 1.0f, 1.0f, 0.35f, { 1.0f, 1.0f, 1.0f } },
+        { "Chara_Face",   1.0f, 1.0f, 1.0f, 0.35f, { 1.0f, 1.0f, 1.0f } },
+        { "Chara_Hair",   1.0f, 1.0f, 1.0f, 0.35f, { 1.0f, 1.0f, 1.0f } },
+        { "Accent / Prop",1.0f, 1.0f, 1.0f, 1.0f,  { 1.0f, 1.0f, 1.0f } },
+        { "VFX",          1.0f, 1.0f, 1.0f, 1.0f,  { 1.0f, 1.0f, 1.0f } },
+        { "Layer 6",      1.0f, 1.0f, 1.0f, 1.0f,  { 1.0f, 1.0f, 1.0f } },
+        { "Layer 7",      1.0f, 1.0f, 1.0f, 1.0f,  { 1.0f, 1.0f, 1.0f } },
+    }};
 
     // フレームごとのマテリアルインスタンス GPU テーブル（GBufferPass 構築 → LightingPass 転送）
     std::vector<MaterialInstanceData> materialInstances;

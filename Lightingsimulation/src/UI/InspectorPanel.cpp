@@ -4,6 +4,7 @@
 #include "../Graphics/Material.h"
 #include "../Graphics/Mesh.h"
 #include "../Graphics/ModelLoader.h"
+#include "../Graphics/RenderContext.h"
 #include <commdlg.h>
 #include <cstring>
 #include <filesystem>
@@ -43,7 +44,7 @@ namespace {
 
 } // namespace
 
-void InspectorPanel::Draw(Scene& scene, EditorState& state) {
+void InspectorPanel::Draw(Scene& scene, RenderContext& ctx, EditorState& state) {
     if (!state.showInspector) {
         return;
     }
@@ -125,13 +126,41 @@ void InspectorPanel::Draw(Scene& scene, EditorState& state) {
             ImGui::SliderFloat("Metallic", &mr->metallic, 0.0f, 1.0f);
             ImGui::SliderFloat("Roughness", &mr->roughness, 0.04f, 1.0f);
 
-            const char* lidItems[] = { "0: Standard PBR", "1: Chara (2.5D Pitch)" };
-            int lid = static_cast<int>(mr->lightingId);
-            if (ImGui::Combo("Lighting ID", &lid, lidItems, 2)) {
-                mr->lightingId = static_cast<uint32_t>(lid);
+            const int lid = static_cast<int>((std::min)(mr->lightingId, static_cast<uint32_t>(RenderContext::kMaxLightingLayers - 1)));
+            const std::string lidPreview = std::to_string(lid) + ": " + ctx.lightingLayers[lid].name;
+            if (ImGui::BeginCombo("Lighting Layer", lidPreview.c_str())) {
+                for (int i = 0; i < static_cast<int>(RenderContext::kMaxLightingLayers); ++i) {
+                    const std::string itemLabel = std::to_string(i) + ": " + ctx.lightingLayers[i].name;
+                    if (ImGui::Selectable(itemLabel.c_str(), lid == i)) {
+                        mr->lightingId = static_cast<uint32_t>(i);
+                    }
+                }
+                ImGui::EndCombo();
             }
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
-                ImGui::SetTooltip("1 にすると 2.5D モード時にライト仰角補正が適用されます");
+                ImGui::SetTooltip("ライトの照射マスクやレイヤー別補正 (Direct/IBL/Shadow/Pitch/Tint) に紐づく番号です");
+            }
+
+            // 現在の Shading Model がライト計算をスキップする場合のガイド表示
+            const MaterialShadingModel activeSm = (!mr->materials.empty() && mr->materials[0])
+                ? mr->materials[0]->shadingModel
+                : static_cast<MaterialShadingModel>(mr->materialId);
+            if (activeSm == MaterialShadingModel::Unlit ||
+                activeSm == MaterialShadingModel::MatCapClay ||
+                activeSm == MaterialShadingModel::Hologram) {
+                ImGui::TextColored(ImVec4(1.0f, 0.80f, 0.30f, 1.0f),
+                    "※ Unlit / MatCap / Hologram はライト非依存のため Layer 補正は無効です");
+            }
+
+            // このオブジェクトが属するレイヤーの設定をその場で直接編集可能にする
+            if (ImGui::TreeNode("Layer Settings (Shared by same Layer ID)")) {
+                auto& layer = ctx.lightingLayers[lid];
+                ImGui::SliderFloat("Direct Scale##ins", &layer.directScale, 0.0f, 3.0f);
+                ImGui::SliderFloat("IBL Scale##ins", &layer.iblScale, 0.0f, 3.0f);
+                ImGui::SliderFloat("Shadow Strength##ins", &layer.shadowStrength, 0.0f, 1.0f);
+                ImGui::SliderFloat("Pitch Scale (2.5D)##ins", &layer.pitchScale, 0.0f, 1.0f);
+                ImGui::ColorEdit3("Layer Tint##ins", &layer.tintColor.x);
+                ImGui::TreePop();
             }
 
             bool hasOutline = (mr->outlineMask != 0);
@@ -356,21 +385,21 @@ void InspectorPanel::Draw(Scene& scene, EditorState& state) {
             ImGui::Separator();
             bool maskAll = (lc->lightingMask == 0);
             if (ImGui::Checkbox("Lighting Mask: All (0)", &maskAll)) {
-                lc->lightingMask = maskAll ? 0u : 0x3u;
+                lc->lightingMask = maskAll ? 0u : 0xFFu;
             }
             if (!maskAll) {
-                const char* maskLabels[4] = { "ID 0 (PBR)", "ID 1 (Chara)", "ID 2", "ID 3" };
-                for (int bit = 0; bit < 4; ++bit) {
+                for (int bit = 0; bit < static_cast<int>(RenderContext::kMaxLightingLayers); ++bit) {
                     bool on = ((lc->lightingMask & (1u << bit)) != 0);
-                    if (ImGui::Checkbox(maskLabels[bit], &on)) {
+                    const std::string cbLabel = std::to_string(bit) + ": " + ctx.lightingLayers[bit].name;
+                    if (ImGui::Checkbox(cbLabel.c_str(), &on)) {
                         if (on) {
                             lc->lightingMask |= (1u << bit);
                         } else {
                             lc->lightingMask &= ~(1u << bit);
                         }
                     }
-                    if (bit < 3) {
-                        ImGui::SameLine();
+                    if ((bit % 2) == 0) {
+                        ImGui::SameLine(180.0f);
                     }
                 }
             }

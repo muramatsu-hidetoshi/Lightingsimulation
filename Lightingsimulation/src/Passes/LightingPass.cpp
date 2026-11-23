@@ -151,11 +151,15 @@ void LightingPass::Execute(RenderContext& ctx) {
     cb.toonSoftness         = ctx.toonSoftness;
     cb.toonShadowFloor      = ctx.toonShadowFloor;
     cb.toonIndirectSat      = ctx.toonIndirectSat;
-    cb.charaLightPitchScale = ctx.charaLightPitchScale;
     cb.toonShadowTint       = ctx.toonShadowTint;
 
     cb.view = ctx.view;
     cb.time = ctx.time;
+    for (size_t i = 0; i < RenderContext::kMaxLightingLayers; ++i) {
+        const auto& lc = ctx.lightingLayers[i];
+        cb.layerScale[i] = { lc.directScale, lc.iblScale, lc.shadowStrength, lc.pitchScale };
+        cb.layerTint[i]  = { lc.tintColor.x, lc.tintColor.y, lc.tintColor.z, 1.0f };
+    }
     Dx11Helpers::UpdateConstantBuffer(context, m_constantBuffer.Get(), cb);
 
     ID3D11Buffer* psCB = m_constantBuffer.Get();

@@ -44,7 +44,6 @@ private:
         float               toonSoftness;
         float               toonShadowFloor;
         float               toonIndirectSat;
-        float               charaLightPitchScale;
         DirectX::XMFLOAT2   pad2;
         DirectX::XMFLOAT3   toonShadowTint;
         float               pad3;
@@ -52,6 +51,9 @@ private:
         DirectX::XMFLOAT4X4 view;
         float               time;
         DirectX::XMFLOAT3   padEnd;
+
+        DirectX::XMFLOAT4   layerScale[8]; // x: direct, y: ibl, z: shadow, w: pitch
+        DirectX::XMFLOAT4   layerTint[8];  // xyz: tint
     };
 
     ShaderHotReload m_vs;

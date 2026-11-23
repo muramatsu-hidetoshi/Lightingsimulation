@@ -71,7 +71,7 @@ bool PresetManager::SavePreset(
     ofs << "toonSoftness=" << ctx.toonSoftness << "\n";
     ofs << "toonShadowFloor=" << ctx.toonShadowFloor << "\n";
     ofs << "toonIndirectSat=" << ctx.toonIndirectSat << "\n";
-    ofs << "charaLightPitchScale=" << ctx.charaLightPitchScale << "\n";
+    ofs << "charaLightPitchScale=" << ctx.lightingLayers[1].pitchScale << "\n";
     writeF3("toonShadowTint", ctx.toonShadowTint);
 
     ofs << "shadowBias=" << ctx.shadowBias << "\n";
@@ -157,7 +157,7 @@ bool PresetManager::LoadPreset(
     getF("toonSoftness", ctx.toonSoftness);
     getF("toonShadowFloor", ctx.toonShadowFloor);
     getF("toonIndirectSat", ctx.toonIndirectSat);
-    getF("charaLightPitchScale", ctx.charaLightPitchScale);
+    getF("charaLightPitchScale", ctx.lightingLayers[1].pitchScale);
     getF3("toonShadowTint", ctx.toonShadowTint);
 
     getF("shadowBias", ctx.shadowBias);
@@ -245,7 +245,7 @@ void PresetManager::ApplyAnime25D(RenderContext& ctx, PipelineFlags& flags) {
     ctx.toonSoftness        = 0.03f;
     ctx.toonShadowFloor     = 0.30f;
     ctx.toonIndirectSat     = 1.45f;
-    ctx.charaLightPitchScale = 0.30f;
+    ctx.lightingLayers[1].pitchScale = 0.30f;
     ctx.toonShadowTint      = { 0.72f, 0.78f, 1.10f };
     ctx.outlineEnabled      = true;
     ctx.outlineThickness    = 1.5f;
