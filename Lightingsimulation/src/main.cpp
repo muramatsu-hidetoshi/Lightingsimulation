@@ -25,14 +25,17 @@
 #include "UI/HierarchyPanel.h"
 #include "UI/InspectorPanel.h"
 #include "UI/ProjectPanel.h"
+#include "UI/LightGizmoOverlay.h"
 #include "Passes/ShadowPass.h"
 #include "Passes/GBufferPass.h"
 #include "Passes/SSAOPass.h"
 #include "Passes/LightingPass.h"
 #include "Passes/SSRPass.h"
+#include "Passes/VolumetricFogPass.h"
 #include "Passes/EdgeRimPass.h"
 #include "Passes/BloomPass.h"
 #include "Passes/ToneMapPass.h"
+#include "Passes/SMAAPass.h"
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -341,18 +344,22 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     GBufferPass  gbufferPass;
     SSAOPass     ssaoPass;
     LightingPass lightingPass;
-    SSRPass      ssrPass;
-    EdgeRimPass  edgeRimPass;
-    BloomPass    bloomPass;
-    ToneMapPass  toneMapPass;
+    SSRPass           ssrPass;
+    VolumetricFogPass volumetricFogPass;
+    EdgeRimPass       edgeRimPass;
+    BloomPass         bloomPass;
+    ToneMapPass       toneMapPass;
+    SMAAPass          smaaPass;
     if (!shadowPass.Initialize(g_dx11.device.Get()) ||
         !gbufferPass.Initialize(g_dx11.device.Get()) ||
         !ssaoPass.Initialize(g_dx11.device.Get()) ||
         !lightingPass.Initialize(g_dx11.device.Get(), g_dx11.context.Get()) ||
         !ssrPass.Initialize(g_dx11.device.Get()) ||
+        !volumetricFogPass.Initialize(g_dx11.device.Get()) ||
         !edgeRimPass.Initialize(g_dx11.device.Get()) ||
         !bloomPass.Initialize(g_dx11.device.Get()) ||
-        !toneMapPass.Initialize(g_dx11.device.Get())) {
+        !toneMapPass.Initialize(g_dx11.device.Get()) ||
+        !smaaPass.Initialize(g_dx11.device.Get())) {
         MessageBoxW(hwnd, L"レンダリングパスの初期化に失敗しました。", L"Error", MB_OK | MB_ICONERROR);
         return -1;
     }
@@ -404,7 +411,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
     PipelinePasses passes{
         &shadowPass, &gbufferPass, &ssaoPass, &lightingPass,
-        &ssrPass, &edgeRimPass, &bloomPass, &toneMapPass
+        &ssrPass, &volumetricFogPass, &edgeRimPass, &bloomPass, &toneMapPass, &smaaPass
     };
 
     // ミニ ECS シーンの構築
@@ -495,9 +502,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         ssaoPass.UpdateShaders(g_dx11.device.Get());
         lightingPass.UpdateShaders(g_dx11.device.Get());
         ssrPass.UpdateShaders(g_dx11.device.Get());
+        volumetricFogPass.UpdateShaders(g_dx11.device.Get());
         edgeRimPass.UpdateShaders(g_dx11.device.Get());
         bloomPass.UpdateShaders(g_dx11.device.Get());
         toneMapPass.UpdateShaders(g_dx11.device.Get());
+        smaaPass.UpdateShaders(g_dx11.device.Get());
 
         // ImGui フレーム開始
         ImGui_ImplDX11_NewFrame();
@@ -569,6 +578,38 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
         // Gizmo 描画・操作 (選択中 Entity の WorldMatrix を操作し、親逆行列で Local へ書き戻す)
         g_scene.UpdateTransforms();
+        const bool lightPicked = LightGizmoOverlay::Draw(g_scene, g_renderCtx, editorState, io);
+
+        // 3D ビューポートのマウスピッキング (ライトアイコン優先、ドラッグ < 4px の左クリック解放時)
+        static bool   s_pickCandidate = false;
+        static ImVec2 s_pickStartPos{};
+        if (lightPicked) {
+            s_pickCandidate = false;
+        } else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            if (!io.WantCaptureMouse && !ImGuizmo::IsOver() && !ImGuizmo::IsUsing()) {
+                s_pickCandidate = true;
+                s_pickStartPos  = io.MousePos;
+            } else {
+                s_pickCandidate = false;
+            }
+        }
+        if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
+            if (s_pickCandidate && !io.WantCaptureMouse && !ImGuizmo::IsOver() && !ImGuizmo::IsUsing()) {
+                const float dx = io.MousePos.x - s_pickStartPos.x;
+                const float dy = io.MousePos.y - s_pickStartPos.y;
+                if (dx * dx + dy * dy < 16.0f) {
+                    const uint32_t pickedId = g_renderCtx.PickEntityAt(
+                        static_cast<int>(io.MousePos.x),
+                        static_cast<int>(io.MousePos.y)
+                    );
+                    const EntityId pickedEntity = static_cast<EntityId>(pickedId);
+                    if (pickedEntity != kInvalidEntity && g_scene.IsValid(pickedEntity)) {
+                        editorState.selectedEntity = pickedEntity;
+                    }
+                }
+            }
+            s_pickCandidate = false;
+        }
         if (editorState.enableGizmo && g_scene.IsValid(editorState.selectedEntity) && g_renderCtx.width > 0 && g_renderCtx.height > 0) {
             if (const auto* tr = g_scene.GetTransform(editorState.selectedEntity)) {
                 XMFLOAT4X4 worldMat = tr->worldMatrix;
@@ -622,9 +663,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         ssaoPass.Execute(g_renderCtx);
         lightingPass.Execute(g_renderCtx);
         ssrPass.Execute(g_renderCtx);
+        volumetricFogPass.Execute(g_renderCtx);
         edgeRimPass.Execute(g_renderCtx);
         bloomPass.Execute(g_renderCtx);
         toneMapPass.Execute(g_renderCtx);
+        smaaPass.Execute(g_renderCtx);
 
         // バックバッファへ ImGui を重ねて描画
         ID3D11RenderTargetView* rtv = g_dx11.backBufferRtv.Get();

@@ -7,6 +7,7 @@
 #include "../Graphics/RenderContext.h"
 #include "../Passes/BloomPass.h"
 #include "../Passes/EdgeRimPass.h"
+#include "../Passes/LightingPass.h"
 #include "../Passes/ShadowPass.h"
 #include "../Passes/SSAOPass.h"
 #include "../Passes/SSRPass.h"
@@ -32,6 +33,14 @@ nlohmann::json SerializeRenderSettings(const RenderContext& ctx, const PipelineP
         });
     }
 
+    auto curveToJson = [](const ToonCurve& c) {
+        nlohmann::json arr = nlohmann::json::array();
+        for (const auto& pt : c.points) {
+            arr.push_back(nlohmann::json::array({ pt.x, pt.y }));
+        }
+        return arr;
+    };
+
     return nlohmann::json{
         { "shadowEnabled",       passes.shadow ? passes.shadow->enabled : true },
         { "ssaoEnabled",         passes.ssao ? passes.ssao->enabled : true },
@@ -41,13 +50,20 @@ nlohmann::json SerializeRenderSettings(const RenderContext& ctx, const PipelineP
         { "exposure",            passes.toneMap ? passes.toneMap->exposure : 1.0f },
         { "debugView",           static_cast<int>(ctx.debugView) },
         { "iblIntensity",        ctx.iblIntensity },
+        { "iblRotation",         ctx.iblRotation },
+        { "hdrEnvPath",          ctx.hdrEnvPath },
         { "drawSkybox",          ctx.drawSkybox },
         { "toonBlend",           ctx.toonBlend },
         { "toonThreshold",       ctx.toonThreshold },
         { "toonSoftness",        ctx.toonSoftness },
-        { "toonShadowFloor",     ctx.toonShadowFloor },
-        { "toonIndirectSat",     ctx.toonIndirectSat },
-        { "toonShadowTint",      ctx.toonShadowTint },
+        { "toonShadowFloor",          ctx.toonShadowFloor },
+        { "toonIndirectSat",          ctx.toonIndirectSat },
+        { "toonIndirectCurveEnabled", ctx.toonIndirectCurveEnabled },
+        { "toonDirectStepMode",       ctx.toonDirectCurve.stepMode },
+        { "toonIndirectStepMode",     ctx.toonIndirectCurve.stepMode },
+        { "toonDirectCurve",          curveToJson(ctx.toonDirectCurve) },
+        { "toonIndirectCurve",        curveToJson(ctx.toonIndirectCurve) },
+        { "toonShadowTint",           ctx.toonShadowTint },
         { "lightingLayers",      std::move(layersJson) },
         { "shadowBias",          ctx.shadowBias },
         { "shadowNormalBias",    ctx.shadowNormalBias },
@@ -73,11 +89,23 @@ nlohmann::json SerializeRenderSettings(const RenderContext& ctx, const PipelineP
         { "bloomThreshold",      ctx.bloomThreshold },
         { "bloomIntensity",      ctx.bloomIntensity },
         { "diffusionIntensity",  ctx.diffusionIntensity },
+        { "fogEnabled",          ctx.fogEnabled },
+        { "fogDensity",          ctx.fogDensity },
+        { "fogScattering",       ctx.fogScattering },
+        { "fogAnisotropy",       ctx.fogAnisotropy },
+        { "fogHeightFalloff",    ctx.fogHeightFalloff },
+        { "fogBaseHeight",       ctx.fogBaseHeight },
+        { "fogMaxDistance",      ctx.fogMaxDistance },
+        { "fogSteps",            ctx.fogSteps },
+        { "fogColor",            ctx.fogColor },
         { "gradeContrast",       ctx.gradeContrast },
         { "gradeSaturation",     ctx.gradeSaturation },
         { "gradeTint",           ctx.gradeTint },
         { "vignetteIntensity",   ctx.vignetteIntensity },
         { "chromaticAberration", ctx.chromaticAberration },
+        { "smaaEnabled",         ctx.smaaEnabled },
+        { "smaaThreshold",       ctx.smaaThreshold },
+        { "smaaMaxSearchSteps",  ctx.smaaMaxSearchSteps },
     };
 }
 
@@ -94,13 +122,44 @@ void DeserializeRenderSettings(const nlohmann::json& j, RenderContext& ctx, cons
 
     ctx.debugView            = static_cast<DebugViewMode>(JsonUtil::GetOr<int>(j, "debugView", static_cast<int>(ctx.debugView)));
     ctx.iblIntensity         = JsonUtil::GetOr<float>(j, "iblIntensity", ctx.iblIntensity);
+    ctx.iblRotation          = JsonUtil::GetOr<float>(j, "iblRotation", ctx.iblRotation);
+    ctx.hdrEnvPath           = JsonUtil::GetOr<std::string>(j, "hdrEnvPath", "");
     ctx.drawSkybox           = JsonUtil::GetOr<bool>(j, "drawSkybox", ctx.drawSkybox);
+    if (passes.lighting) {
+        if (!ctx.hdrEnvPath.empty()) {
+            if (!passes.lighting->GetIBL().LoadFromHdr(ctx.device, ctx.context, ctx.hdrEnvPath)) {
+                passes.lighting->GetIBL().ResetToProcedural(ctx.device, ctx.context, ctx.lightDir);
+                ctx.hdrEnvPath.clear();
+            }
+        } else {
+            passes.lighting->GetIBL().ResetToProcedural(ctx.device, ctx.context, ctx.lightDir);
+        }
+    }
     ctx.toonBlend            = JsonUtil::GetOr<float>(j, "toonBlend", ctx.toonBlend);
     ctx.toonThreshold        = JsonUtil::GetOr<float>(j, "toonThreshold", ctx.toonThreshold);
     ctx.toonSoftness         = JsonUtil::GetOr<float>(j, "toonSoftness", ctx.toonSoftness);
-    ctx.toonShadowFloor      = JsonUtil::GetOr<float>(j, "toonShadowFloor", ctx.toonShadowFloor);
-    ctx.toonIndirectSat      = JsonUtil::GetOr<float>(j, "toonIndirectSat", ctx.toonIndirectSat);
-    ctx.toonShadowTint       = JsonUtil::GetOr<XMFLOAT3>(j, "toonShadowTint", ctx.toonShadowTint);
+    ctx.toonShadowFloor          = JsonUtil::GetOr<float>(j, "toonShadowFloor", ctx.toonShadowFloor);
+    ctx.toonIndirectSat          = JsonUtil::GetOr<float>(j, "toonIndirectSat", ctx.toonIndirectSat);
+    ctx.toonIndirectCurveEnabled = JsonUtil::GetOr<bool>(j, "toonIndirectCurveEnabled", ctx.toonIndirectCurveEnabled);
+    ctx.toonDirectCurve.stepMode = JsonUtil::GetOr<bool>(j, "toonDirectStepMode", ctx.toonDirectCurve.stepMode);
+    ctx.toonIndirectCurve.stepMode = JsonUtil::GetOr<bool>(j, "toonIndirectStepMode", ctx.toonIndirectCurve.stepMode);
+    ctx.toonShadowTint           = JsonUtil::GetOr<XMFLOAT3>(j, "toonShadowTint", ctx.toonShadowTint);
+    auto loadCurve = [&](const char* key, ToonCurve& curve) {
+        if (j.contains(key) && j[key].is_array() && !j[key].empty()) {
+            curve.points.clear();
+            for (const auto& pt : j[key]) {
+                if (pt.is_array() && pt.size() >= 2) {
+                    curve.points.push_back({ pt[0].get<float>(), pt[1].get<float>() });
+                }
+            }
+            if (curve.points.empty()) {
+                curve = ToonCurve::MakeSteps(3);
+            }
+        }
+    };
+    loadCurve("toonDirectCurve", ctx.toonDirectCurve);
+    loadCurve("toonIndirectCurve", ctx.toonIndirectCurve);
+    ctx.toonCurveDirty = true;
     if (j.contains("charaLightPitchScale")) {
         ctx.lightingLayers[1].pitchScale = JsonUtil::GetOr<float>(j, "charaLightPitchScale", ctx.lightingLayers[1].pitchScale);
     }
@@ -140,11 +199,23 @@ void DeserializeRenderSettings(const nlohmann::json& j, RenderContext& ctx, cons
     ctx.bloomThreshold       = JsonUtil::GetOr<float>(j, "bloomThreshold", ctx.bloomThreshold);
     ctx.bloomIntensity       = JsonUtil::GetOr<float>(j, "bloomIntensity", ctx.bloomIntensity);
     ctx.diffusionIntensity   = JsonUtil::GetOr<float>(j, "diffusionIntensity", ctx.diffusionIntensity);
+    ctx.fogEnabled           = JsonUtil::GetOr<bool>(j, "fogEnabled", ctx.fogEnabled);
+    ctx.fogDensity           = JsonUtil::GetOr<float>(j, "fogDensity", ctx.fogDensity);
+    ctx.fogScattering        = JsonUtil::GetOr<float>(j, "fogScattering", ctx.fogScattering);
+    ctx.fogAnisotropy        = JsonUtil::GetOr<float>(j, "fogAnisotropy", ctx.fogAnisotropy);
+    ctx.fogHeightFalloff     = JsonUtil::GetOr<float>(j, "fogHeightFalloff", ctx.fogHeightFalloff);
+    ctx.fogBaseHeight        = JsonUtil::GetOr<float>(j, "fogBaseHeight", ctx.fogBaseHeight);
+    ctx.fogMaxDistance       = JsonUtil::GetOr<float>(j, "fogMaxDistance", ctx.fogMaxDistance);
+    ctx.fogSteps             = JsonUtil::GetOr<int>(j, "fogSteps", ctx.fogSteps);
+    ctx.fogColor             = JsonUtil::GetOr<XMFLOAT3>(j, "fogColor", ctx.fogColor);
     ctx.gradeContrast        = JsonUtil::GetOr<float>(j, "gradeContrast", ctx.gradeContrast);
     ctx.gradeSaturation      = JsonUtil::GetOr<float>(j, "gradeSaturation", ctx.gradeSaturation);
     ctx.gradeTint            = JsonUtil::GetOr<XMFLOAT3>(j, "gradeTint", ctx.gradeTint);
     ctx.vignetteIntensity    = JsonUtil::GetOr<float>(j, "vignetteIntensity", ctx.vignetteIntensity);
     ctx.chromaticAberration  = JsonUtil::GetOr<float>(j, "chromaticAberration", ctx.chromaticAberration);
+    ctx.smaaEnabled          = JsonUtil::GetOr<bool>(j, "smaaEnabled", ctx.smaaEnabled);
+    ctx.smaaThreshold        = JsonUtil::GetOr<float>(j, "smaaThreshold", ctx.smaaThreshold);
+    ctx.smaaMaxSearchSteps   = JsonUtil::GetOr<int>(j, "smaaMaxSearchSteps", ctx.smaaMaxSearchSteps);
 }
 
 void UpdateCurrentSceneTracking(const std::filesystem::path& filePath, EditorState& state) {

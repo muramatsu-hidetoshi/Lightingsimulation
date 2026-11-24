@@ -16,9 +16,11 @@ class GBufferPass;
 class SSAOPass;
 class LightingPass;
 class SSRPass;
+class VolumetricFogPass;
 class EdgeRimPass;
 class BloomPass;
 class ToneMapPass;
+class SMAAPass;
 
 /// UI パネル間で共有するエディタ状態。
 struct EditorState {
@@ -53,6 +55,7 @@ struct EditorState {
     bool showHierarchy     = true;
     bool showInspector     = true;
     bool showProject       = true;
+    bool showLightGizmos   = true;
 
     // カメラ & 太陽光角度
     DirectX::XMFLOAT3 cameraTarget{ 0.0f, 0.6f, 0.0f };
@@ -78,8 +81,10 @@ struct PipelinePasses {
     GBufferPass*  gbuffer  = nullptr;
     SSAOPass*     ssao     = nullptr;
     LightingPass* lighting = nullptr;
-    SSRPass*      ssr      = nullptr;
-    EdgeRimPass*  edgeRim  = nullptr;
+    SSRPass*           ssr           = nullptr;
+    VolumetricFogPass* volumetricFog = nullptr;
+    EdgeRimPass*       edgeRim       = nullptr;
     BloomPass*    bloom    = nullptr;
     ToneMapPass*  toneMap  = nullptr;
+    SMAAPass*     smaa     = nullptr;
 };

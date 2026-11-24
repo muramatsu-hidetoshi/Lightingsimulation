@@ -40,6 +40,8 @@ private:
         UINT                useTextures;
         float               hologramDither;
         UINT                materialIndex;
+        UINT                entityId;
+        DirectX::XMFLOAT3   objPad;
     };
 
     struct alignas(16) BoneCB {
@@ -64,6 +66,7 @@ private:
         UINT useTextures,
         float hologramDither = 0.0f,
         UINT materialIndex = 0u,
+        UINT entityId = 0u,
         const DirectX::XMFLOAT2& uvScale = { 1.0f, 1.0f },
         const DirectX::XMFLOAT2& uvOffset = { 0.0f, 0.0f }
     );

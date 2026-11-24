@@ -1,0 +1,170 @@
+{
+  "editor": {
+    "cameraDistance": 4.5,
+    "cameraPitch": 0.22,
+    "cameraTarget": [0.0, 0.9, 0.0],
+    "cameraYaw": 0.35,
+    "floorId": 1,
+    "lightPitch": 0.55,
+    "lightYaw": -0.85,
+    "mainObjId": 2,
+    "sunId": 3
+  },
+  "entities": [
+    {
+      "hierarchy": { "active": true, "name": "Floor", "parent": 0 },
+      "id": 1,
+      "meshRenderer": {
+        "albedo": [0.35, 0.36, 0.40],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 0,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 2,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.8,
+        "useChecker": true,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [0.0, 0.0, 0.0],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "ToonSphere_Teal", "parent": 0 },
+      "id": 2,
+      "meshRenderer": {
+        "albedo": [0.18, 0.68, 0.62],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 1,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 1,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 1,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.85,
+        "useChecker": false,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [-1.0, 0.85, 0.0],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [1.4, 1.4, 1.4]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "SunLight", "parent": 0 },
+      "id": 3,
+      "light": {
+        "areaSize": [2.0, 1.2],
+        "color": [1.0, 0.97, 0.92],
+        "cookieMode": -1,
+        "cookieTexGuid": "",
+        "innerDeg": 18.0,
+        "intensity": 5.5,
+        "lightingMask": 255,
+        "outerDeg": 32.0,
+        "range": 10.0,
+        "secondaryColor": [0.22, 0.18, 0.15],
+        "shadowIndex": 0,
+        "type": 0
+      },
+      "transform": {
+        "position": [3.0, 4.0, -3.0],
+        "rotationEulerDeg": [31.5, -48.7, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "ToonCylinder_Coral", "parent": 0 },
+      "id": 4,
+      "meshRenderer": {
+        "albedo": [0.92, 0.56, 0.46],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 1,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 7,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 1,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.85,
+        "useChecker": false,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [1.0, 0.9, 0.0],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [1.1, 1.8, 1.1]
+      }
+    }
+  ],
+  "nextEntityId": 5,
+  "renderSettings": {
+    "bloomEnabled": false,
+    "bloomIntensity": 0.3,
+    "bloomThreshold": 1.2,
+    "chromaticAberration": 0.0,
+    "debugView": 0,
+    "diffusionIntensity": 0.0,
+    "drawSkybox": true,
+    "edgeRimEnabled": true,
+    "exposure": 1.0,
+    "fogEnabled": false,
+    "gradeContrast": 1.05,
+    "gradeSaturation": 1.05,
+    "gradeTint": [1.0, 1.0, 1.0],
+    "hdrEnvPath": "",
+    "iblIntensity": 0.45,
+    "iblRotation": 0.0,
+    "outlineColor": [0.06, 0.04, 0.08],
+    "outlineDepthThresh": 0.15,
+    "outlineEnabled": true,
+    "outlineNormalThresh": 0.4,
+    "outlineThickness": 1.5,
+    "rimEnabled": false,
+    "shadowBias": 0.0008,
+    "shadowEnabled": true,
+    "shadowNormalBias": 0.02,
+    "shadowPcf": true,
+    "ssaoBias": 0.025,
+    "ssaoEnabled": true,
+    "ssaoPower": 1.5,
+    "ssaoRadius": 0.5,
+    "ssrEnabled": false,
+    "toonBlend": 1.0,
+    "toonDirectCurve": [
+      [0.0, 0.05],
+      [0.25, 0.35],
+      [0.55, 0.70],
+      [0.80, 1.0]
+    ],
+    "toonDirectStepMode": true,
+    "toonIndirectCurve": [
+      [0.0, 0.15],
+      [0.35, 0.55],
+      [0.70, 1.0]
+    ],
+    "toonIndirectCurveEnabled": true,
+    "toonIndirectSat": 1.35,
+    "toonIndirectStepMode": true,
+    "toonShadowFloor": 0.2,
+    "toonShadowTint": [0.68, 0.75, 1.0],
+    "vignetteIntensity": 0.1
+  },
+  "version": 1
+}

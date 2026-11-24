@@ -52,7 +52,9 @@ void ToneMapPass::Execute(RenderContext& ctx) {
 
     ID3D11DeviceContext* context = ctx.context;
 
-    ID3D11RenderTargetView* rtv = ctx.backBufferRtv;
+    ID3D11RenderTargetView* rtv = (ctx.smaaEnabled && ctx.ldrColor.GetRtv())
+        ? ctx.ldrColor.GetRtv()
+        : ctx.backBufferRtv;
     context->OMSetRenderTargets(1, &rtv, nullptr);
 
     D3D11_VIEWPORT vp{};

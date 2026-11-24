@@ -1,13 +1,13 @@
 {
   "editor": {
-    "cameraDistance": 5.0,
-    "cameraPitch": 1.0199999809265137,
+    "cameraDistance": 16.0,
+    "cameraPitch": 0.12399917840957642,
     "cameraTarget": [
-      -1.5011541843414307,
-      1.4532183408737183,
-      -0.7192537188529968
+      -5.808737277984619,
+      -0.7088872194290161,
+      10.75840950012207
     ],
-    "cameraYaw": -1.134000301361084,
+    "cameraYaw": -5.949962139129639,
     "floorId": 1,
     "lightPitch": 0.699999988079071,
     "lightYaw": -0.6000000238418579,
@@ -80,25 +80,25 @@
         "materialId": 1,
         "materials": [],
         "meshSource": 1,
-        "metallic": 0.10000000149011612,
+        "metallic": 1.0,
         "modelGuid": "",
         "modelMeshIndex": -1,
         "outlineMask": 1,
         "overrideAlbedoGuid": "",
-        "roughness": 0.3499999940395355,
+        "roughness": 0.03999999910593033,
         "useChecker": false,
         "useTextures": true
       },
       "transform": {
         "position": [
           0.0,
-          0.6000000238418579,
+          1.663431167602539,
           0.0
         ],
         "rotationEulerDeg": [
+          -0.0,
           0.0,
-          0.0,
-          0.0
+          -0.0
         ],
         "scale": [
           1.0,
@@ -109,7 +109,7 @@
     },
     {
       "hierarchy": {
-        "active": false,
+        "active": true,
         "name": "SunLight",
         "parent": 0
       },
@@ -141,9 +141,9 @@
       },
       "transform": {
         "position": [
-          0.0,
-          0.0,
-          0.0
+          6.855236530303955,
+          3.781358480453491,
+          -6.432343006134033
         ],
         "rotationEulerDeg": [
           40.1070442199707,
@@ -370,7 +370,7 @@
       "animator": {
         "bindPose": false,
         "clipIndex": 0,
-        "currentTime": 5.022734642028809,
+        "currentTime": 7.013367176055908,
         "extraAnimGuids": [],
         "loop": true,
         "modelGuid": "fb90fe2d-5b68-4bdd-b98c-13f3ccfb6f93",
@@ -2162,7 +2162,7 @@
     },
     {
       "hierarchy": {
-        "active": true,
+        "active": false,
         "name": "Area Light (Rect)",
         "parent": 0
       },
@@ -2209,6 +2209,148 @@
           0.9999996423721313
         ]
       }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "Cube",
+        "parent": 0
+      },
+      "id": 76,
+      "meshRenderer": {
+        "albedo": [
+          0.8500000238418579,
+          0.8500000238418579,
+          0.8799999952316284
+        ],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 1,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 4,
+        "metallic": 1.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 1,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.25,
+        "useChecker": false,
+        "useTextures": true
+      },
+      "transform": {
+        "position": [
+          -14.007891654968262,
+          0.6000000238418579,
+          -1.3862876892089844
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          6.5,
+          9.050000190734863,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": false,
+        "name": "Spot Light",
+        "parent": 0
+      },
+      "id": 77,
+      "light": {
+        "areaSize": [
+          2.0,
+          1.2000000476837158
+        ],
+        "color": [
+          0.800000011920929,
+          0.8999999761581421,
+          1.0
+        ],
+        "cookieMode": -2,
+        "cookieTexGuid": "",
+        "innerDeg": 18.0,
+        "intensity": 8.0,
+        "lightingMask": 0,
+        "outerDeg": 32.0,
+        "range": 12.0,
+        "secondaryColor": [
+          0.2199999988079071,
+          0.18000000715255737,
+          0.15000000596046448
+        ],
+        "shadowIndex": -1,
+        "type": 2
+      },
+      "transform": {
+        "position": [
+          -0.25795501470565796,
+          4.627467632293701,
+          -5.986474514007568
+        ],
+        "rotationEulerDeg": [
+          34.999996185302734,
+          363.0,
+          1.0422650120744947e-06
+        ],
+        "scale": [
+          1.0000001192092896,
+          1.0,
+          1.0000001192092896
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "Cube (Copy)",
+        "parent": 0
+      },
+      "id": 78,
+      "meshRenderer": {
+        "albedo": [
+          0.8500000238418579,
+          0.8500000238418579,
+          0.8799999952316284
+        ],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 1,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 4,
+        "metallic": 0.20000000298023224,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 1,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.25,
+        "useChecker": false,
+        "useTextures": true
+      },
+      "transform": {
+        "position": [
+          19.801828384399414,
+          0.6000000238418579,
+          -1.3862876892089844
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          6.5,
+          9.050000190734863,
+          1.0
+        ]
+      }
     }
   ],
   "renderSettings": {
@@ -2221,6 +2363,19 @@
     "drawSkybox": true,
     "edgeRimEnabled": true,
     "exposure": 1.0,
+    "fogAnisotropy": -0.4880000054836273,
+    "fogBaseHeight": -1.944000005722046,
+    "fogColor": [
+      0.550000011920929,
+      0.699999988079071,
+      0.8999999761581421
+    ],
+    "fogDensity": 0.14569999277591705,
+    "fogEnabled": true,
+    "fogHeightFalloff": 0.20100000500679016,
+    "fogMaxDistance": 39.6150016784668,
+    "fogScattering": 0.2590000033378601,
+    "fogSteps": 8,
     "gradeContrast": 1.0499999523162842,
     "gradeSaturation": 1.0499999523162842,
     "gradeTint": [
@@ -2228,7 +2383,9 @@
       1.0,
       1.0
     ],
-    "iblIntensity": 1.0,
+    "hdrEnvPath": "C:\\Users\\hide\\Downloads\\old_hall_4k.hdr",
+    "iblIntensity": 0.9390000104904175,
+    "iblRotation": 6.2831854820251465,
     "lightingLayers": [
       {
         "directScale": 1.0,
@@ -2360,7 +2517,46 @@
     "ssrStepSize": 0.15000000596046448,
     "ssrThickness": 0.30000001192092896,
     "toonBlend": 0.0,
+    "toonDirectCurve": [
+      [
+        0.0,
+        0.05000000074505806
+      ],
+      [
+        0.2199999988079071,
+        0.30000001192092896
+      ],
+      [
+        0.47999998927116394,
+        0.6200000047683716
+      ],
+      [
+        0.75,
+        1.0
+      ]
+    ],
+    "toonDirectStepMode": false,
+    "toonIndirectCurve": [
+      [
+        0.0,
+        0.05000000074505806
+      ],
+      [
+        0.2199999988079071,
+        0.30000001192092896
+      ],
+      [
+        0.47999998927116394,
+        0.6200000047683716
+      ],
+      [
+        0.75,
+        1.0
+      ]
+    ],
+    "toonIndirectCurveEnabled": true,
     "toonIndirectSat": 1.350000023841858,
+    "toonIndirectStepMode": true,
     "toonShadowFloor": 0.25,
     "toonShadowTint": [
       0.75,
@@ -2368,7 +2564,7 @@
       1.0499999523162842
     ],
     "toonSoftness": 0.05000000074505806,
-    "toonThreshold": 0.3499999940395355,
+    "toonThreshold": 0.4410000145435333,
     "vignetteIntensity": 0.25
   },
   "version": 1

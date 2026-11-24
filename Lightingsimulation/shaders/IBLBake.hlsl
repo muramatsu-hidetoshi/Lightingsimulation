@@ -8,7 +8,8 @@ cbuffer BakeCB : register(b0) {
     float  gPad2;
 };
 
-TextureCube<float4>    gEnvMap : register(t0);
+TextureCube<float4>    gEnvMap      : register(t0);
+Texture2D<float4>      gEquirectMap : register(t1);
 SamplerState           gLinearClamp : register(s0);
 
 RWTexture2DArray<float4> gOutCube : register(u0);
@@ -66,6 +67,30 @@ float GeometrySmith_IBL(float3 N, float3 V, float3 L, float roughness) {
     float NdotV = max(dot(N, V), 0.0);
     float NdotL = max(dot(N, L), 0.0);
     return GeometrySchlickGGX_IBL(NdotV, roughness) * GeometrySchlickGGX_IBL(NdotL, roughness);
+}
+
+float2 SampleSphericalMap(float3 v) {
+    float2 uv = float2(atan2(v.z, v.x), asin(clamp(v.y, -1.0, 1.0)));
+    uv *= float2(0.15915494, -0.31830989); // 1/(2*PI), -1/PI
+    uv += 0.5;
+    return uv;
+}
+
+// 0. Equirectangular HDR -> Cubemap 変換
+[numthreads(8, 8, 1)]
+void CSEquirectToCube(uint3 dtid : SV_DispatchThreadID) {
+    if (dtid.x >= gSize || dtid.y >= gSize || dtid.z >= 6) return;
+
+    float2 uv  = (float2(dtid.xy) + 0.5) / float(gSize) * 2.0 - 1.0;
+    float3 dir = CubeUVToDir(dtid.z, uv);
+    float2 equirectUv = SampleSphericalMap(dir);
+
+    float3 col = gEquirectMap.SampleLevel(gLinearClamp, equirectUv, 0).rgb;
+    if (any(isnan(col)) || any(isinf(col))) {
+        col = float3(0.0, 0.0, 0.0);
+    }
+    col = clamp(col, 0.0, 100.0);
+    gOutCube[dtid] = float4(col, 1.0);
 }
 
 // 1. プロシージャル HDR 環境マップ生成

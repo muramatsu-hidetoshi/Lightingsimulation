@@ -15,6 +15,8 @@ cbuffer PerObject : register(b1) {
     uint     gUseTextures;
     float    gHologramDither;
     uint     gMaterialIndex;
+    uint     gEntityId;
+    float3   gObjPad;
 };
 
 cbuffer BoneCB : register(b2) {
@@ -87,7 +89,8 @@ VSOutput VSMain(VSInput input) {
 struct PSOutput {
     float4 rt0 : SV_Target0; // Albedo(RGB) / Metallic(A)
     float4 rt1 : SV_Target1; // WorldNormal(RGB) / Roughness(A)
-    uint4  rt2 : SV_Target2; // MaterialID(R) / LightingID(G) / OutlineMask(B) / Reserved(A)
+    uint4  rt2 : SV_Target2; // MaterialID(R) / LightingID(G) / OutlineMask(B) / MaterialIndex(A)
+    uint   rt3 : SV_Target3; // EntityId
 };
 
 PSOutput PSMain(VSOutput input) {
@@ -150,5 +153,6 @@ PSOutput PSMain(VSOutput input) {
     output.rt0 = float4(albedo, saturate(metallic));
     output.rt1 = float4(N, clamp(roughness, 0.04, 1.0));
     output.rt2 = uint4(gMaterialId, gLightingId, gOutlineMask, gMaterialIndex);
+    output.rt3 = gEntityId;
     return output;
 }

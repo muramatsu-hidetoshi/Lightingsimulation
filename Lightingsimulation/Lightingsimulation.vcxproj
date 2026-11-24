@@ -173,12 +173,15 @@
     <ClCompile Include="src\Passes\SSRPass.cpp" />
     <ClCompile Include="src\Passes\EdgeRimPass.cpp" />
     <ClCompile Include="src\Passes\BloomPass.cpp" />
+    <ClCompile Include="src\Passes\VolumetricFogPass.cpp" />
     <ClCompile Include="src\Passes\ToneMapPass.cpp" />
+    <ClCompile Include="src\Passes\SMAAPass.cpp" />
     <ClCompile Include="src\Scene\Scene.cpp" />
     <ClCompile Include="src\UI\HierarchyPanel.cpp" />
     <ClCompile Include="src\UI\InspectorPanel.cpp" />
     <ClCompile Include="src\UI\ControlPanel.cpp" />
     <ClCompile Include="src\UI\ProjectPanel.cpp" />
+    <ClCompile Include="src\UI\LightGizmoOverlay.cpp" />
     <ClCompile Include="external\imgui\imgui.cpp" />
     <ClCompile Include="external\imgui\imgui_demo.cpp" />
     <ClCompile Include="external\imgui\imgui_draw.cpp" />
@@ -211,7 +214,9 @@
     <ClInclude Include="src\Passes\SSRPass.h" />
     <ClInclude Include="src\Passes\EdgeRimPass.h" />
     <ClInclude Include="src\Passes\BloomPass.h" />
+    <ClInclude Include="src\Passes\VolumetricFogPass.h" />
     <ClInclude Include="src\Passes\ToneMapPass.h" />
+    <ClInclude Include="src\Passes\SMAAPass.h" />
     <ClInclude Include="src\Scene\Components.h" />
     <ClInclude Include="src\Scene\Scene.h" />
     <ClInclude Include="src\UI\EditorState.h" />
@@ -219,6 +224,7 @@
     <ClInclude Include="src\UI\InspectorPanel.h" />
     <ClInclude Include="src\UI\ControlPanel.h" />
     <ClInclude Include="src\UI\ProjectPanel.h" />
+    <ClInclude Include="src\UI\LightGizmoOverlay.h" />
     <ClInclude Include="external\imgui\imconfig.h" />
     <ClInclude Include="external\imgui\imgui.h" />
     <ClInclude Include="external\imgui\imgui_internal.h" />
@@ -235,7 +241,9 @@
     <None Include="shaders\SSR.hlsl" />
     <None Include="shaders\EdgeRim.hlsl" />
     <None Include="shaders\Bloom.hlsl" />
+    <None Include="shaders\VolumetricFog.hlsl" />
     <None Include="shaders\ToneMap.hlsl" />
+    <None Include="shaders\SMAA.hlsl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

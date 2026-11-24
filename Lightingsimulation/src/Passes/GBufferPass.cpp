@@ -127,6 +127,7 @@ void GBufferPass::SetPerObjectConstants(
     UINT useTextures,
     float hologramDither,
     UINT materialIndex,
+    UINT entityId,
     const XMFLOAT2& uvScale,
     const XMFLOAT2& uvOffset
 ) {
@@ -143,6 +144,7 @@ void GBufferPass::SetPerObjectConstants(
     obj.useTextures       = useTextures;
     obj.hologramDither    = hologramDither;
     obj.materialIndex     = materialIndex;
+    obj.entityId          = entityId;
     Dx11Helpers::UpdateConstantBuffer(context, m_perObjectCB.Get(), obj);
 }
 
@@ -153,10 +155,11 @@ void GBufferPass::Execute(RenderContext& ctx) {
 
     ID3D11DeviceContext* context = ctx.context;
 
-    ID3D11RenderTargetView* rtvs[3] = {
+    ID3D11RenderTargetView* rtvs[4] = {
         ctx.rt0AlbedoMetallic.GetRtv(),
         ctx.rt1NormalRoughness.GetRtv(),
         ctx.rt2Ids.GetRtv(),
+        ctx.rt3EntityId.GetRtv(),
     };
     ID3D11DepthStencilView* dsv = ctx.depth.GetDsv();
 
@@ -164,9 +167,10 @@ void GBufferPass::Execute(RenderContext& ctx) {
     context->ClearRenderTargetView(rtvs[0], clearZero);
     context->ClearRenderTargetView(rtvs[1], clearZero);
     context->ClearRenderTargetView(rtvs[2], clearZero);
+    context->ClearRenderTargetView(rtvs[3], clearZero);
     context->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
-    context->OMSetRenderTargets(3, rtvs, dsv);
+    context->OMSetRenderTargets(4, rtvs, dsv);
 
     D3D11_VIEWPORT vp{};
     vp.Width    = static_cast<float>(ctx.width);
@@ -231,7 +235,8 @@ void GBufferPass::Execute(RenderContext& ctx) {
         UINT lightingId,
         UINT outlineMask,
         bool useChecker,
-        bool useTextures
+        bool useTextures,
+        UINT entityId
     ) {
         if (!mesh || !mesh->IsValid()) {
             return;
@@ -306,6 +311,7 @@ void GBufferPass::Execute(RenderContext& ctx) {
                     ctx.debugShowUv ? 2u : (useTextures ? 1u : 0u),
                     dither,
                     matGpuIdx,
+                    entityId,
                     slotMat ? slotMat->uvScale  : (modelMat ? modelMat->uvScale  : XMFLOAT2(1.0f, 1.0f)),
                     slotMat ? slotMat->uvOffset : (modelMat ? modelMat->uvOffset : XMFLOAT2(0.0f, 0.0f))
                 );
@@ -344,6 +350,7 @@ void GBufferPass::Execute(RenderContext& ctx) {
                 ctx.debugShowUv ? 2u : ((useTextures && (overrideAlbedoSrv || matAlb)) ? 1u : 0u),
                 dither,
                 matGpuIdx,
+                entityId,
                 slotMat ? slotMat->uvScale  : XMFLOAT2(1.0f, 1.0f),
                 slotMat ? slotMat->uvOffset : XMFLOAT2(0.0f, 0.0f)
             );
@@ -400,7 +407,8 @@ void GBufferPass::Execute(RenderContext& ctx) {
                 mr->lightingId,
                 mr->outlineMask,
                 mr->useChecker,
-                mr->useTextures
+                mr->useTextures,
+                static_cast<UINT>(id)
             );
         }
     } else {
@@ -409,7 +417,7 @@ void GBufferPass::Execute(RenderContext& ctx) {
         drawSingleRenderer(
             ctx.sphereMesh, nullptr, nullptr, idMat, idMat,
             ctx.sphereAlbedo, ctx.sphereMetallic, ctx.sphereRoughness,
-            1, 1, 1, false, false
+            1, 1, 1, false, false, 0u
         );
     }
 

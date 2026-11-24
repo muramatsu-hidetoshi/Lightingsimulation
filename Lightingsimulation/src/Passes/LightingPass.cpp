@@ -49,6 +49,21 @@ bool LightingPass::Initialize(ID3D11Device* device, ID3D11DeviceContext* context
         return false;
     }
 
+    D3D11_TEXTURE2D_DESC rampDesc{};
+    rampDesc.Width            = 256;
+    rampDesc.Height           = 1;
+    rampDesc.MipLevels        = 1;
+    rampDesc.ArraySize        = 1;
+    rampDesc.Format           = DXGI_FORMAT_R32G32_FLOAT;
+    rampDesc.SampleDesc.Count = 1;
+    rampDesc.Usage            = D3D11_USAGE_DYNAMIC;
+    rampDesc.BindFlags        = D3D11_BIND_SHADER_RESOURCE;
+    rampDesc.CPUAccessFlags   = D3D11_CPU_ACCESS_WRITE;
+    if (FAILED(device->CreateTexture2D(&rampDesc, nullptr, &m_toonRampTex)) ||
+        FAILED(device->CreateShaderResourceView(m_toonRampTex.Get(), nullptr, &m_toonRampSrv))) {
+        return false;
+    }
+
     D3D11_RASTERIZER_DESC rsDesc{};
     rsDesc.FillMode = D3D11_FILL_SOLID;
     rsDesc.CullMode = D3D11_CULL_NONE;
@@ -149,12 +164,28 @@ void LightingPass::Execute(RenderContext& ctx) {
     cb.toonBlend            = ctx.toonBlend;
     cb.toonThreshold        = ctx.toonThreshold;
     cb.toonSoftness         = ctx.toonSoftness;
-    cb.toonShadowFloor      = ctx.toonShadowFloor;
-    cb.toonIndirectSat      = ctx.toonIndirectSat;
-    cb.toonShadowTint       = ctx.toonShadowTint;
+    cb.toonShadowFloor          = ctx.toonShadowFloor;
+    cb.toonIndirectSat          = ctx.toonIndirectSat;
+    cb.toonIndirectCurveEnabled = ctx.toonIndirectCurveEnabled ? 1 : 0;
+    cb.toonShadowTint           = ctx.toonShadowTint;
 
-    cb.view = ctx.view;
-    cb.time = ctx.time;
+    if (ctx.toonCurveDirty && m_toonRampTex) {
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        if (SUCCEEDED(context->Map(m_toonRampTex.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+            auto* dst = reinterpret_cast<XMFLOAT2*>(mapped.pData);
+            for (UINT i = 0; i < 256; ++i) {
+                const float t = static_cast<float>(i) / 255.0f;
+                dst[i].x = ctx.toonDirectCurve.Evaluate(t);
+                dst[i].y = ctx.toonIndirectCurve.Evaluate(t);
+            }
+            context->Unmap(m_toonRampTex.Get(), 0);
+            ctx.toonCurveDirty = false;
+        }
+    }
+
+    cb.view        = ctx.view;
+    cb.time        = ctx.time;
+    cb.iblRotation = ctx.iblRotation;
     for (size_t i = 0; i < RenderContext::kMaxLightingLayers; ++i) {
         const auto& lc = ctx.lightingLayers[i];
         cb.layerScale[i] = { lc.directScale, lc.iblScale, lc.shadowStrength, lc.pitchScale };
@@ -165,7 +196,7 @@ void LightingPass::Execute(RenderContext& ctx) {
     ID3D11Buffer* psCB = m_constantBuffer.Get();
     context->PSSetConstantBuffers(0, 1, &psCB);
 
-    ID3D11ShaderResourceView* srvs[16] = {
+    ID3D11ShaderResourceView* srvs[17] = {
         ctx.rt0AlbedoMetallic.GetSrv(),
         ctx.rt1NormalRoughness.GetSrv(),
         ctx.rt2Ids.GetSrv(),
@@ -182,8 +213,9 @@ void LightingPass::Execute(RenderContext& ctx) {
         (ctx.cookieSrvs.size() > 1) ? ctx.cookieSrvs[1] : nullptr,
         (ctx.cookieSrvs.size() > 2) ? ctx.cookieSrvs[2] : nullptr,
         (ctx.cookieSrvs.size() > 3) ? ctx.cookieSrvs[3] : nullptr,
+        m_toonRampSrv.Get(),
     };
-    context->PSSetShaderResources(0, 16, srvs);
+    context->PSSetShaderResources(0, 17, srvs);
 
     ID3D11SamplerState* samplers[2] = { m_shadowSampler.Get(), m_linearClampSampler.Get() };
     context->PSSetSamplers(0, 2, samplers);

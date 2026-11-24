@@ -120,6 +120,9 @@
     <ClCompile Include="src\UI\ProjectPanel.cpp">
       <Filter>src\UI</Filter>
     </ClCompile>
+    <ClCompile Include="src\UI\LightGizmoOverlay.cpp">
+      <Filter>src\UI</Filter>
+    </ClCompile>
     <ClCompile Include="external\imgui\imgui.cpp">
       <Filter>external\imgui</Filter>
     </ClCompile>
@@ -234,6 +237,9 @@
       <Filter>src\UI</Filter>
     </ClInclude>
     <ClInclude Include="src\UI\ProjectPanel.h">
+      <Filter>src\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="src\UI\LightGizmoOverlay.h">
       <Filter>src\UI</Filter>
     </ClInclude>
     <ClInclude Include="external\imgui\imconfig.h">

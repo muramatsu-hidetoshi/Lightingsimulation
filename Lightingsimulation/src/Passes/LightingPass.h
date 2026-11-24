@@ -20,6 +20,8 @@ public:
     const char* GetName() const override { return "LightingPass"; }
     void        Execute(RenderContext& ctx) override;
 
+    IBLResources& GetIBL() { return m_ibl; }
+
     std::array<const ShaderHotReload*, 2> GetShaders() const {
         return { &m_vs, &m_ps };
     }
@@ -44,13 +46,15 @@ private:
         float               toonSoftness;
         float               toonShadowFloor;
         float               toonIndirectSat;
-        DirectX::XMFLOAT2   pad2;
+        int                 toonIndirectCurveEnabled;
+        float               pad2;
         DirectX::XMFLOAT3   toonShadowTint;
         float               pad3;
 
         DirectX::XMFLOAT4X4 view;
         float               time;
-        DirectX::XMFLOAT3   padEnd;
+        float               iblRotation;
+        DirectX::XMFLOAT2   padEnd;
 
         DirectX::XMFLOAT4   layerScale[8]; // x: direct, y: ibl, z: shadow, w: pitch
         DirectX::XMFLOAT4   layerTint[8];  // xyz: tint
@@ -65,6 +69,8 @@ private:
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_lightBufferSrv;
     Microsoft::WRL::ComPtr<ID3D11Buffer>             m_materialBuffer;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_materialBufferSrv;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D>          m_toonRampTex;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_toonRampSrv;
     Microsoft::WRL::ComPtr<ID3D11SamplerState>       m_shadowSampler;
     Microsoft::WRL::ComPtr<ID3D11SamplerState>       m_linearClampSampler;
     Microsoft::WRL::ComPtr<ID3D11RasterizerState>    m_rasterizerState;

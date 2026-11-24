@@ -68,13 +68,15 @@ cbuffer LightingCB : register(b0) {
     float    gToonSoftness;
     float    gToonShadowFloor;
     float    gToonIndirectSat;
-    float2   gPad2;
+    int      gToonIndirectCurveEnabled;
+    float    gPad2;
     float3   gToonShadowTint;
     float    gPad3;
 
     float4x4 gView;
     float    gTime;
-    float3   gPadEnd;
+    float    gIblRotation;
+    float2   gPadEnd;
 
     float4   gLayerScale[8]; // x: directScale, y: iblScale, z: shadowStrength, w: pitchScale
     float4   gLayerTint[8];  // xyz: tintColor
@@ -96,6 +98,7 @@ Texture2D<float4>                      gCookie0         : register(t12);
 Texture2D<float4>                      gCookie1         : register(t13);
 Texture2D<float4>                      gCookie2         : register(t14);
 Texture2D<float4>                      gCookie3         : register(t15);
+Texture2D<float2>                      gToonRamp        : register(t16);
 
 SamplerComparisonState gShadowSampler : register(s0);
 SamplerState           gLinearClamp   : register(s1);
@@ -211,6 +214,12 @@ float ComputeShadowFactor(float3 worldPos, float3 N) {
     return sum / 9.0;
 }
 
+float3 RotateY(float3 v, float rad) {
+    float s, c;
+    sincos(rad, s, c);
+    return float3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z);
+}
+
 float4 PSMain(VSOutput input) : SV_Target0 {
     int3 texCoord = int3(input.position.xy, 0);
     float depth = gDepth.Load(texCoord);
@@ -219,7 +228,7 @@ float4 PSMain(VSOutput input) : SV_Target0 {
     if (depth >= 0.99999) {
         if (gDrawSkybox != 0) {
             float3 farWorld = ReconstructWorldPos(input.uv, 1.0);
-            float3 rayDir   = normalize(farWorld - gCameraPos);
+            float3 rayDir   = RotateY(normalize(farWorld - gCameraPos), gIblRotation);
             return float4(gEnvMap.SampleLevel(gLinearClamp, rayDir, 0).rgb * gIblIntensity, 1.0);
         }
         return float4(0.015, 0.022, 0.045, 1.0);
@@ -464,9 +473,9 @@ float4 PSMain(VSOutput input) : SV_Target0 {
         float shadow    = lerp(1.0, rawShadow, layerScale.z);
 
         // 2.5D / RimAnime: Diffuse のみ階調化カーブ＋影色ティントを適用
-        float  toonStep    = smoothstep(gToonThreshold - gToonSoftness, gToonThreshold + gToonSoftness, NdotL);
-        float  toonShadow  = lerp(gToonShadowFloor, 1.0, shadow);
-        float3 toonLit     = lerp(gToonShadowTint * gToonShadowFloor, float3(1.0, 1.0, 1.0), toonStep * toonShadow);
+        float  directInput = saturate(NdotL * lerp(1.0, shadow, 0.85));
+        float  toonStep    = gToonRamp.SampleLevel(gLinearClamp, float2(directInput, 0.5), 0).r;
+        float3 toonLit     = lerp(gToonShadowTint * gToonShadowFloor, float3(1.0, 1.0, 1.0), toonStep);
         float3 diffWeight  = lerp(float3(NdotL * shadow, NdotL * shadow, NdotL * shadow), toonLit, effToonBlend);
 
         // 7: Subsurface Scattering (Wrap Lighting + Back-lit 透過光)
@@ -493,20 +502,26 @@ float4 PSMain(VSOutput input) : SV_Target0 {
     float3 F_ibl = FresnelSchlickRoughness(NdotV, F0, roughness);
     float3 kD_ibl = (1.0 - F_ibl) * (1.0 - metallic);
 
-    float3 irradiance = gIrradianceMap.SampleLevel(gLinearClamp, N, 0).rgb;
+    float3 irradiance = gIrradianceMap.SampleLevel(gLinearClamp, RotateY(N, gIblRotation), 0).rgb;
     float3 diffuseIBL = kD_ibl * irradiance * albedo;
 
-    // 2.5D: 間接光 Diffuse の彩度調整＋SSAO 影色マスク
+    // 2.5D: 間接光 Diffuse の階調化カーブ＋彩度調整＋SSAO 影色マスク
     float ao = (gSsaoEnabled != 0) ? gSsaoMap.Load(texCoord) : 1.0;
     if (effToonBlend > 0.0) {
         float3 satDiffuse = AdjustSaturation(diffuseIBL, gToonIndirectSat);
+        if (gToonIndirectCurveEnabled != 0) {
+            float irrLum = dot(irradiance * ao, float3(0.2126, 0.7152, 0.0722));
+            float rampY  = gToonRamp.SampleLevel(gLinearClamp, float2(saturate(irrLum), 0.5), 0).g;
+            float scale  = rampY / max(irrLum, 1e-4);
+            satDiffuse  *= lerp(1.0, min(scale, 3.0), effToonBlend);
+        }
         float3 aoTinted   = lerp(satDiffuse * gToonShadowTint, satDiffuse, ao);
         diffuseIBL = lerp(diffuseIBL * ao, aoTinted, effToonBlend);
     } else {
         diffuseIBL *= ao;
     }
 
-    float3 prefiltered = gPrefilterMap.SampleLevel(gLinearClamp, R, roughness * gMaxPrefilterLod).rgb;
+    float3 prefiltered = gPrefilterMap.SampleLevel(gLinearClamp, RotateY(R, gIblRotation), roughness * gMaxPrefilterLod).rgb;
     float2 brdf = gBrdfLut.SampleLevel(gLinearClamp, float2(NdotV, roughness), 0).rg;
     float3 specularIBL = prefiltered * (F_ibl * brdf.x + brdf.y) * ao;
 
