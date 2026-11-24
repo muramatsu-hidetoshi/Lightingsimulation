@@ -5,6 +5,7 @@
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
+#include <assimp/config.h>
 #include <assimp/GltfMaterial.h>
 
 #define STB_IMAGE_IMPLEMENTATION
@@ -188,6 +189,7 @@ namespace {
         const XMMATRIX& parentModelMat,
         Scene& scene,
         EntityId parentEntity,
+        EntityId rootAnimatorEntity,
         const std::shared_ptr<ModelAsset>& asset,
         XMFLOAT3& globalMin,
         XMFLOAT3& globalMax,
@@ -253,6 +255,9 @@ namespace {
             mr.modelGuid      = asset->guid;
             mr.modelMeshIndex = static_cast<int32_t>(meshIdx);
             mr.modelAsset     = asset;
+            if (mr.mesh->IsSkinned() && asset->HasAnimations()) {
+                mr.animatorEntity = rootAnimatorEntity;
+            }
             for (const auto& srcMat : mr.mesh->GetMaterials()) {
                 mr.materials.push_back(Material::FromModelMaterial(srcMat));
             }
@@ -278,7 +283,57 @@ namespace {
         }
 
         for (const auto& child : node.children) {
-            BuildNodeRecursive(child, modelMat, scene, entityId, asset, globalMin, globalMax, hasBounds);
+            BuildNodeRecursive(child, modelMat, scene, entityId, rootAnimatorEntity, asset, globalMin, globalMax, hasBounds);
+        }
+    }
+
+    void ExtractAnimationClips(
+        const aiScene* aiScn,
+        const std::filesystem::path& filePath,
+        std::vector<AnimationClip>& outClips
+    ) {
+        if (!aiScn) {
+            return;
+        }
+        const std::u8string u8Stem = filePath.stem().u8string();
+        const std::string   stem(reinterpret_cast<const char*>(u8Stem.data()), u8Stem.size());
+
+        for (unsigned int a = 0; a < aiScn->mNumAnimations; ++a) {
+            const aiAnimation* aiAnim = aiScn->mAnimations[a];
+            if (!aiAnim) {
+                continue;
+            }
+            AnimationClip clip{};
+            const std::string rawName = (aiAnim->mName.length > 0) ? aiAnim->mName.C_Str() : ("Clip_" + std::to_string(a));
+            clip.name           = stem.empty() ? rawName : (stem + " (" + rawName + ")");
+            clip.duration       = static_cast<float>(aiAnim->mDuration);
+            clip.ticksPerSecond = (aiAnim->mTicksPerSecond > 1e-4) ? static_cast<float>(aiAnim->mTicksPerSecond) : 25.0f;
+
+            for (unsigned int c = 0; c < aiAnim->mNumChannels; ++c) {
+                const aiNodeAnim* aiCh = aiScn->mAnimations[a]->mChannels[c];
+                if (!aiCh) {
+                    continue;
+                }
+                AnimationChannel ch{};
+                ch.nodeName = aiCh->mNodeName.C_Str();
+                ch.positionKeys.reserve(aiCh->mNumPositionKeys);
+                for (unsigned int k = 0; k < aiCh->mNumPositionKeys; ++k) {
+                    const auto& pk = aiCh->mPositionKeys[k];
+                    ch.positionKeys.push_back({ static_cast<float>(pk.mTime), { pk.mValue.x, pk.mValue.y, pk.mValue.z } });
+                }
+                ch.rotationKeys.reserve(aiCh->mNumRotationKeys);
+                for (unsigned int k = 0; k < aiCh->mNumRotationKeys; ++k) {
+                    const auto& rk = aiCh->mRotationKeys[k];
+                    ch.rotationKeys.push_back({ static_cast<float>(rk.mTime), { rk.mValue.x, rk.mValue.y, rk.mValue.z, rk.mValue.w } });
+                }
+                ch.scaleKeys.reserve(aiCh->mNumScalingKeys);
+                for (unsigned int k = 0; k < aiCh->mNumScalingKeys; ++k) {
+                    const auto& sk = aiCh->mScalingKeys[k];
+                    ch.scaleKeys.push_back({ static_cast<float>(sk.mTime), { sk.mValue.x, sk.mValue.y, sk.mValue.z } });
+                }
+                clip.channels[ch.nodeName] = std::move(ch);
+            }
+            outClips.push_back(std::move(clip));
         }
     }
 
@@ -300,6 +355,7 @@ bool ModelLoader::LoadAssetOnly(
     const char* pathStr = reinterpret_cast<const char*>(u8Path.c_str());
 
     Assimp::Importer importer;
+    importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS, false);
     // 階層展開のため aiProcess_PreTransformVertices は使わない
     const unsigned int flags =
         aiProcess_Triangulate |
@@ -388,6 +444,11 @@ bool ModelLoader::LoadAssetOnly(
     newAsset.sourcePath = filePath;
     newAsset.meshes.resize(aiScn->mNumMeshes);
     newAsset.meshBounds.resize(aiScn->mNumMeshes);
+    newAsset.skeleton = std::make_shared<SkeletonData>();
+    XMStoreFloat4x4(
+        &newAsset.skeleton->globalInverseTransform,
+        XMMatrixInverse(nullptr, AiMatrixToXM(aiScn->mRootNode->mTransformation))
+    );
     auto& meshBounds = newAsset.meshBounds;
 
     for (unsigned int m = 0; m < aiScn->mNumMeshes; ++m) {
@@ -455,6 +516,67 @@ bool ModelLoader::LoadAssetOnly(
         }
 
         if (!vertices.empty() && !indices.empty()) {
+            // ボーンウェイト抽出（最大 4 ボーン / 頂点）
+            bool meshSkinned = false;
+            if (aiM->HasBones()) {
+                meshSkinned = true;
+                auto& skel = *newAsset.skeleton;
+                for (unsigned int b = 0; b < aiM->mNumBones; ++b) {
+                    const aiBone* aiB = aiM->mBones[b];
+                    const std::string boneName = aiB->mName.C_Str();
+                    uint32_t boneIdx = 0;
+                    if (auto it = skel.boneNameToIndex.find(boneName); it != skel.boneNameToIndex.end()) {
+                        boneIdx = it->second;
+                    } else {
+                        boneIdx = static_cast<uint32_t>(skel.bones.size());
+                        if (boneIdx >= kMaxBones) {
+                            continue;
+                        }
+                        BoneInfo bi{};
+                        bi.name = boneName;
+                        XMStoreFloat4x4(&bi.offsetMatrix, AiMatrixToXM(aiB->mOffsetMatrix));
+                        skel.boneNameToIndex[boneName] = boneIdx;
+                        skel.bones.push_back(std::move(bi));
+                    }
+
+                    for (unsigned int w = 0; w < aiB->mNumWeights; ++w) {
+                        const unsigned int vId = aiB->mWeights[w].mVertexId;
+                        const float weight     = aiB->mWeights[w].mWeight;
+                        if (vId >= vertices.size() || weight <= 0.0f) {
+                            continue;
+                        }
+                        Vertex& vert = vertices[vId];
+                        int minSlot = 0;
+                        bool placed = false;
+                        for (int s = 0; s < 4; ++s) {
+                            if (vert.boneWeights[s] == 0.0f) {
+                                vert.boneIndices[s] = boneIdx;
+                                vert.boneWeights[s] = weight;
+                                placed = true;
+                                break;
+                            }
+                            if (vert.boneWeights[s] < vert.boneWeights[minSlot]) {
+                                minSlot = s;
+                            }
+                        }
+                        if (!placed && weight > vert.boneWeights[minSlot]) {
+                            vert.boneIndices[minSlot] = boneIdx;
+                            vert.boneWeights[minSlot] = weight;
+                        }
+                    }
+                }
+
+                for (Vertex& vert : vertices) {
+                    const float sum = vert.boneWeights[0] + vert.boneWeights[1] + vert.boneWeights[2] + vert.boneWeights[3];
+                    if (sum > 1e-6f) {
+                        const float inv = 1.0f / sum;
+                        for (int s = 0; s < 4; ++s) {
+                            vert.boneWeights[s] *= inv;
+                        }
+                    }
+                }
+            }
+
             std::vector<SubMesh>       subs{ { 0, static_cast<UINT>(indices.size()), 0 } };
             std::vector<ModelMaterial> mats;
             if (aiM->mMaterialIndex < materials.size()) {
@@ -465,9 +587,13 @@ bool ModelLoader::LoadAssetOnly(
                 mats.push_back(std::move(matCopy));
             }
             newAsset.meshes[m] = Mesh::CreateFromData(device, vertices, indices, std::move(subs), std::move(mats));
+            newAsset.meshes[m].SetSkinned(meshSkinned);
             meshBounds[m] = bounds;
         }
     }
+
+    // アニメーションクリップ抽出
+    ExtractAnimationClips(aiScn, filePath, newAsset.animations);
 
     newAsset.rootNode = ExtractNodeInfo(aiScn->mRootNode);
     outAsset = std::make_shared<ModelAsset>(std::move(newAsset));
@@ -497,11 +623,19 @@ bool ModelLoader::InstantiateAsset(
         XMMatrixIdentity(),
         scene,
         outRootEntity,
+        outRootEntity,
         asset,
         globalMin,
         globalMax,
         hasBounds
     );
+
+    if (asset->HasAnimations()) {
+        AnimatorComponent anim{};
+        anim.modelAsset = asset;
+        asset->skeleton->EvaluatePose(&asset->animations[0], 0.0f, true, asset->rootNode, anim.boneMatrices);
+        scene.AddAnimator(outRootEntity, std::move(anim));
+    }
 
     if (hasBounds) {
         const float sizeX = globalMax.x - globalMin.x;
@@ -554,4 +688,29 @@ ComPtr<ID3D11ShaderResourceView> ModelLoader::LoadTextureFile(
     ComPtr<ID3D11ShaderResourceView> srv = CreateSrvFromRgba(device, context, pixels, w, h, fmt);
     stbi_image_free(pixels);
     return srv;
+}
+
+bool ModelLoader::LoadAnimationClips(
+    const std::filesystem::path& filePath,
+    std::vector<AnimationClip>& outClips,
+    std::string& outError
+) {
+    outClips.clear();
+    const std::u8string u8Path = filePath.u8string();
+    const char* pathStr = reinterpret_cast<const char*>(u8Path.c_str());
+
+    Assimp::Importer importer;
+    importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS, false);
+    const aiScene* aiScn = importer.ReadFile(pathStr, aiProcess_ConvertToLeftHanded);
+    if (!aiScn || (aiScn->mFlags & AI_SCENE_FLAGS_INCOMPLETE) != 0 || aiScn->mNumAnimations == 0) {
+        outError = importer.GetErrorString();
+        if (outError.empty()) {
+            outError = "No animation clips found in file.";
+        }
+        return false;
+    }
+
+    ExtractAnimationClips(aiScn, filePath, outClips);
+    outError.clear();
+    return !outClips.empty();
 }

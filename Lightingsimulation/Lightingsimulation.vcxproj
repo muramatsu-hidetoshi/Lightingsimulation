@@ -161,6 +161,7 @@
     <ClCompile Include="src\Core\SceneSerializer.cpp" />
     <ClCompile Include="src\Graphics\RenderTarget.cpp" />
     <ClCompile Include="src\Graphics\ShaderHotReload.cpp" />
+    <ClCompile Include="src\Graphics\AnimationData.cpp" />
     <ClCompile Include="src\Graphics\Mesh.cpp" />
     <ClCompile Include="src\Graphics\Material.cpp" />
     <ClCompile Include="src\Graphics\ModelLoader.cpp" />
@@ -192,6 +193,7 @@
     <ClInclude Include="src\Core\JsonUtil.h" />
     <ClInclude Include="src\Core\PresetManager.h" />
     <ClInclude Include="src\Core\SceneSerializer.h" />
+    <ClInclude Include="src\Graphics\AnimationData.h" />
     <ClInclude Include="src\Graphics\Dx11Helpers.h" />
     <ClInclude Include="src\Graphics\Material.h" />
     <ClInclude Include="src\Graphics\RenderTarget.h" />

@@ -9,6 +9,7 @@
 #include <vector>
 
 struct ModelAsset;
+struct AnimationClip;
 
 enum class AssetType : uint32_t {
     Unknown  = 0,
@@ -64,6 +65,13 @@ public:
         std::string& outError
     );
 
+    /// GUID からアニメーションクリップ配列のみを取得（キャッシュあり）。
+    bool LoadAnimationClipsByGuid(
+        const std::string& guid,
+        std::vector<AnimationClip>& outClips,
+        std::string& outError
+    );
+
     static AssetType DetectAssetType(const std::filesystem::path& path);
     static const char* GetAssetTypeLabel(AssetType type);
 
@@ -80,4 +88,5 @@ private:
 
     std::unordered_map<std::string, Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> m_textureCache;
     std::unordered_map<std::string, std::shared_ptr<ModelAsset>>                      m_modelCache;
+    std::unordered_map<std::string, std::vector<AnimationClip>>                       m_animCache;
 };

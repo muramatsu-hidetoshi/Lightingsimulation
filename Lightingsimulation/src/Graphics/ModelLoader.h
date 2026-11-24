@@ -6,18 +6,11 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "AnimationData.h"
 #include "Mesh.h"
 #include "../Scene/Components.h"
 
 class Scene;
-
-/// Assimp から抽出したモデル内ノード階層の軽量メタデータ。
-struct ModelNodeInfo {
-    std::string                name;
-    DirectX::XMFLOAT4X4        localTransform{};
-    std::vector<unsigned int>  meshIndices;
-    std::vector<ModelNodeInfo> children;
-};
 
 /// モデルメッシュごとのローカルバウンディングボックス。
 struct MeshLocalBounds {
@@ -26,19 +19,24 @@ struct MeshLocalBounds {
     bool              valid = false;
 };
 
-/// Assimp から読み込んだモデル内のメッシュ群を所有するアセット。
+/// Assimp から読み込んだモデル内のメッシュ群・スケルトン・アニメーションを所有するアセット。
 struct ModelAsset {
-    std::string                  guid;
-    std::filesystem::path        sourcePath;
-    std::vector<Mesh>            meshes;
-    std::vector<MeshLocalBounds> meshBounds;
-    ModelNodeInfo                rootNode;
+    std::string                    guid;
+    std::filesystem::path          sourcePath;
+    std::vector<Mesh>              meshes;
+    std::vector<MeshLocalBounds>   meshBounds;
+    ModelNodeInfo                  rootNode;
+    std::shared_ptr<SkeletonData>  skeleton;
+    std::vector<AnimationClip>     animations;
 
     void Clear() {
         meshes.clear();
         meshBounds.clear();
+        skeleton.reset();
+        animations.clear();
     }
     bool IsValid() const { return !meshes.empty(); }
+    bool HasAnimations() const { return skeleton && !skeleton->bones.empty() && !animations.empty(); }
 };
 
 /// Assimp を用いて 3D モデル (FBX / glTF / OBJ / COLLADA) のノード階層と PBR テクスチャを読み込むローダー。
@@ -75,5 +73,12 @@ public:
         ID3D11DeviceContext* context,
         const std::filesystem::path& filePath,
         bool srgb
+    );
+
+    /// モーション専用ファイル（メッシュ無し FBX 等）からアニメーションクリップのみを読み込む。
+    static bool LoadAnimationClips(
+        const std::filesystem::path& filePath,
+        std::vector<AnimationClip>& outClips,
+        std::string& outError
     );
 };

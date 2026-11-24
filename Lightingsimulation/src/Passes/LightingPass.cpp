@@ -165,7 +165,7 @@ void LightingPass::Execute(RenderContext& ctx) {
     ID3D11Buffer* psCB = m_constantBuffer.Get();
     context->PSSetConstantBuffers(0, 1, &psCB);
 
-    ID3D11ShaderResourceView* srvs[12] = {
+    ID3D11ShaderResourceView* srvs[16] = {
         ctx.rt0AlbedoMetallic.GetSrv(),
         ctx.rt1NormalRoughness.GetSrv(),
         ctx.rt2Ids.GetSrv(),
@@ -178,8 +178,12 @@ void LightingPass::Execute(RenderContext& ctx) {
         m_ibl.GetBrdfLutSrv(),
         m_ibl.GetEnvMapSrv(),
         m_materialBufferSrv.Get(),
+        (ctx.cookieSrvs.size() > 0) ? ctx.cookieSrvs[0] : nullptr,
+        (ctx.cookieSrvs.size() > 1) ? ctx.cookieSrvs[1] : nullptr,
+        (ctx.cookieSrvs.size() > 2) ? ctx.cookieSrvs[2] : nullptr,
+        (ctx.cookieSrvs.size() > 3) ? ctx.cookieSrvs[3] : nullptr,
     };
-    context->PSSetShaderResources(0, 12, srvs);
+    context->PSSetShaderResources(0, 16, srvs);
 
     ID3D11SamplerState* samplers[2] = { m_shadowSampler.Get(), m_linearClampSampler.Get() };
     context->PSSetSamplers(0, 2, samplers);

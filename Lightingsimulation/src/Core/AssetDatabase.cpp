@@ -291,3 +291,30 @@ std::shared_ptr<ModelAsset> AssetDatabase::LoadModelAssetByGuid(
     m_modelCache[guid] = asset;
     return asset;
 }
+
+bool AssetDatabase::LoadAnimationClipsByGuid(
+    const std::string& guid,
+    std::vector<AnimationClip>& outClips,
+    std::string& outError
+) {
+    outClips.clear();
+    if (guid.empty()) {
+        outError = "Empty animation GUID.";
+        return false;
+    }
+    if (auto it = m_animCache.find(guid); it != m_animCache.end()) {
+        outClips = it->second;
+        outError.clear();
+        return true;
+    }
+    const std::filesystem::path fullPath = ResolvePath(guid);
+    if (fullPath.empty() || !std::filesystem::exists(fullPath)) {
+        outError = "Animation asset not found for GUID: " + guid;
+        return false;
+    }
+    if (!ModelLoader::LoadAnimationClips(fullPath, outClips, outError)) {
+        return false;
+    }
+    m_animCache[guid] = outClips;
+    return true;
+}

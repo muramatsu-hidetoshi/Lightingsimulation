@@ -17,6 +17,12 @@ cbuffer PerObject : register(b1) {
     uint     gMaterialIndex;
 };
 
+cbuffer BoneCB : register(b2) {
+    uint     gHasSkinning;
+    float3   gBonePad;
+    float4x4 gBoneMatrices[256];
+};
+
 Texture2D<float4> gAlbedoTex            : register(t0);
 Texture2D<float4> gNormalTex            : register(t1);
 Texture2D<float4> gMetallicRoughnessTex : register(t2);
@@ -24,10 +30,12 @@ Texture2D<float4> gMetallicRoughnessTex : register(t2);
 SamplerState gLinearWrap : register(s0);
 
 struct VSInput {
-    float3 position : POSITION;
-    float3 normal   : NORMAL;
-    float2 uv       : TEXCOORD0;
-    float4 tangent  : TANGENT;
+    float3 position    : POSITION;
+    float3 normal      : NORMAL;
+    float2 uv          : TEXCOORD0;
+    float4 tangent     : TANGENT;
+    uint4  boneIndices : BLENDINDICES;
+    float4 boneWeights : BLENDWEIGHT;
 };
 
 struct VSOutput {
@@ -40,12 +48,39 @@ struct VSOutput {
 
 VSOutput VSMain(VSInput input) {
     VSOutput output;
-    float4 worldPos     = mul(gWorld, float4(input.position, 1.0));
+    float3 localPos     = input.position;
+    float3 localNormal  = input.normal;
+    float3 localTangent = input.tangent.xyz;
+
+    if (gHasSkinning != 0u) {
+        float weightSum = input.boneWeights.x + input.boneWeights.y + input.boneWeights.z + input.boneWeights.w;
+        if (weightSum > 1e-4) {
+            float4 pos4 = float4(0.0, 0.0, 0.0, 0.0);
+            float3 nrm3 = float3(0.0, 0.0, 0.0);
+            float3 tan3 = float3(0.0, 0.0, 0.0);
+            [unroll]
+            for (int i = 0; i < 4; ++i) {
+                float w = input.boneWeights[i];
+                if (w > 0.0) {
+                    uint idx = min(input.boneIndices[i], 255u);
+                    float4x4 m = gBoneMatrices[idx];
+                    pos4 += mul(m, float4(localPos, 1.0)) * w;
+                    nrm3 += mul((float3x3)m, localNormal) * w;
+                    tan3 += mul((float3x3)m, localTangent) * w;
+                }
+            }
+            localPos     = pos4.xyz;
+            localNormal  = normalize(nrm3);
+            localTangent = normalize(tan3);
+        }
+    }
+
+    float4 worldPos     = mul(gWorld, float4(localPos, 1.0));
     output.position     = mul(gViewProj, worldPos);
     output.worldPos     = worldPos.xyz;
-    output.worldNormal  = normalize(mul((float3x3)gWorldInvTranspose, input.normal));
+    output.worldNormal  = normalize(mul((float3x3)gWorldInvTranspose, localNormal));
     output.uv           = input.uv;
-    output.worldTangent = float4(normalize(mul((float3x3)gWorld, input.tangent.xyz)), input.tangent.w);
+    output.worldTangent = float4(normalize(mul((float3x3)gWorld, localTangent)), input.tangent.w);
     return output;
 }
 

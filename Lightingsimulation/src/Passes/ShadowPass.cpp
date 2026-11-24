@@ -13,10 +13,12 @@ bool ShadowPass::Initialize(ID3D11Device* device) {
     }
 
     constexpr D3D11_INPUT_ELEMENT_DESC inputLayoutDesc[] = {
-        { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT,    0, offsetof(Vertex, position), D3D11_INPUT_PER_VERTEX_DATA, 0 },
-        { "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT,    0, offsetof(Vertex, normal),   D3D11_INPUT_PER_VERTEX_DATA, 0 },
-        { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,       0, offsetof(Vertex, uv),       D3D11_INPUT_PER_VERTEX_DATA, 0 },
-        { "TANGENT",  0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(Vertex, tangent),  D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "POSITION",     0, DXGI_FORMAT_R32G32B32_FLOAT,    0, offsetof(Vertex, position),    D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "NORMAL",       0, DXGI_FORMAT_R32G32B32_FLOAT,    0, offsetof(Vertex, normal),      D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "TEXCOORD",     0, DXGI_FORMAT_R32G32_FLOAT,       0, offsetof(Vertex, uv),          D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "TANGENT",      0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(Vertex, tangent),     D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "BLENDINDICES", 0, DXGI_FORMAT_R32G32B32A32_UINT,  0, offsetof(Vertex, boneIndices), D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "BLENDWEIGHT",  0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(Vertex, boneWeights), D3D11_INPUT_PER_VERTEX_DATA, 0 },
     };
 
     ID3DBlob* vsBytecode = m_vs.GetBytecode();
@@ -30,7 +32,8 @@ bool ShadowPass::Initialize(ID3D11Device* device) {
         return false;
     }
 
-    if (!Dx11Helpers::CreateDynamicConstantBuffer<ShadowCB>(device, m_constantBuffer)) {
+    if (!Dx11Helpers::CreateDynamicConstantBuffer<ShadowCB>(device, m_constantBuffer) ||
+        !Dx11Helpers::CreateDynamicConstantBuffer<BoneCB>(device, m_boneCB)) {
         return false;
     }
 
@@ -104,8 +107,12 @@ void ShadowPass::Execute(RenderContext& ctx) {
     context->VSSetShader(m_vs.GetVertexShader(), nullptr, 0);
     context->PSSetShader(nullptr, nullptr, 0);
 
-    ID3D11Buffer* cbPtr = m_constantBuffer.Get();
-    context->VSSetConstantBuffers(0, 1, &cbPtr);
+    ID3D11Buffer* vsCBs[2] = { m_constantBuffer.Get(), m_boneCB.Get() };
+    context->VSSetConstantBuffers(0, 2, vsCBs);
+
+    BoneCB boneCb{};
+    Dx11Helpers::UpdateConstantBuffer(context, m_boneCB.Get(), boneCb);
+    bool lastWasSkinned = false;
 
     auto drawCaster = [&](const Mesh* mesh, const XMMATRIX& world) {
         if (!mesh) {
@@ -128,7 +135,31 @@ void ShadowPass::Execute(RenderContext& ctx) {
             if (!mr || !tr || !mr->castShadow) {
                 continue;
             }
-            drawCaster(mr->mesh, XMLoadFloat4x4(&tr->worldMatrix));
+
+            const XMFLOAT4X4* worldPtr = &tr->worldMatrix;
+            const AnimatorComponent* anim = nullptr;
+            if (mr->mesh && mr->mesh->IsSkinned() && mr->animatorEntity != kInvalidEntity) {
+                anim = ctx.scene->GetAnimator(mr->animatorEntity);
+                if (const auto* animTr = ctx.scene->GetTransform(mr->animatorEntity)) {
+                    worldPtr = &animTr->worldMatrix;
+                }
+            }
+
+            if (anim && !anim->boneMatrices.empty()) {
+                boneCb.hasSkinning = 1u;
+                const size_t cnt = (std::min)(anim->boneMatrices.size(), static_cast<size_t>(256));
+                for (size_t bi = 0; bi < cnt; ++bi) {
+                    boneCb.boneMatrices[bi] = anim->boneMatrices[bi];
+                }
+                Dx11Helpers::UpdateConstantBuffer(context, m_boneCB.Get(), boneCb);
+                lastWasSkinned = true;
+            } else if (lastWasSkinned) {
+                boneCb.hasSkinning = 0u;
+                Dx11Helpers::UpdateConstantBuffer(context, m_boneCB.Get(), boneCb);
+                lastWasSkinned = false;
+            }
+
+            drawCaster(mr->mesh, XMLoadFloat4x4(worldPtr));
         }
     } else {
         drawCaster(ctx.sphereMesh, XMMatrixTranslation(0.0f, 0.6f, 0.0f));

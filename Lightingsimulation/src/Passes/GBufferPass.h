@@ -42,6 +42,12 @@ private:
         UINT                materialIndex;
     };
 
+    struct alignas(16) BoneCB {
+        UINT                hasSkinning = 0;
+        DirectX::XMFLOAT3   pad{};
+        DirectX::XMFLOAT4X4 boneMatrices[256]{};
+    };
+
     bool CreateDefaultTextures(ID3D11Device* device);
 
     void SetPerObjectConstants(
@@ -68,6 +74,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11InputLayout>        m_inputLayout;
     Microsoft::WRL::ComPtr<ID3D11Buffer>             m_perFrameCB;
     Microsoft::WRL::ComPtr<ID3D11Buffer>             m_perObjectCB;
+    Microsoft::WRL::ComPtr<ID3D11Buffer>             m_boneCB;
     Microsoft::WRL::ComPtr<ID3D11RasterizerState>    m_rasterizerState;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilState>  m_depthStencilState;
     Microsoft::WRL::ComPtr<ID3D11SamplerState>       m_linearWrapSampler;

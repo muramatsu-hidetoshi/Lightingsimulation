@@ -225,6 +225,7 @@ bool SceneSerializer::SaveScene(
                 { "meshSource",         static_cast<uint32_t>(mr->meshSource) },
                 { "modelGuid",          mr->modelGuid },
                 { "modelMeshIndex",     mr->modelMeshIndex },
+                { "animatorEntity",     mr->animatorEntity },
                 { "overrideAlbedoGuid", mr->overrideAlbedoGuid },
                 { "albedo",             mr->albedo },
                 { "metallic",           mr->metallic },
@@ -249,14 +250,31 @@ bool SceneSerializer::SaveScene(
 
         if (const auto* lc = scene.GetLight(id)) {
             ent["light"] = nlohmann::json{
-                { "type",         static_cast<uint32_t>(lc->type) },
-                { "color",        lc->color },
-                { "intensity",    lc->intensity },
-                { "range",        lc->range },
-                { "innerDeg",     lc->innerDeg },
-                { "outerDeg",     lc->outerDeg },
-                { "shadowIndex",  lc->shadowIndex },
-                { "lightingMask", lc->lightingMask },
+                { "type",           static_cast<uint32_t>(lc->type) },
+                { "color",          lc->color },
+                { "intensity",      lc->intensity },
+                { "range",          lc->range },
+                { "innerDeg",       lc->innerDeg },
+                { "outerDeg",       lc->outerDeg },
+                { "shadowIndex",    lc->shadowIndex },
+                { "lightingMask",   lc->lightingMask },
+                { "areaSize",       lc->areaSize },
+                { "secondaryColor", lc->secondaryColor },
+                { "cookieMode",     lc->cookieMode },
+                { "cookieTexGuid",  lc->cookieTexGuid },
+            };
+        }
+
+        if (const auto* anim = scene.GetAnimator(id)) {
+            ent["animator"] = nlohmann::json{
+                { "modelGuid",      anim->modelAsset ? anim->modelAsset->guid : std::string("") },
+                { "extraAnimGuids", anim->extraAnimGuids },
+                { "clipIndex",      anim->clipIndex },
+                { "currentTime",    anim->currentTime },
+                { "speed",          anim->speed },
+                { "playing",        anim->playing },
+                { "loop",           anim->loop },
+                { "bindPose",       anim->bindPose },
             };
         }
 
@@ -403,9 +421,63 @@ bool SceneSerializer::LoadScene(
             lc.range        = JsonUtil::GetOr<float>(lcJ, "range", lc.range);
             lc.innerDeg     = JsonUtil::GetOr<float>(lcJ, "innerDeg", lc.innerDeg);
             lc.outerDeg     = JsonUtil::GetOr<float>(lcJ, "outerDeg", lc.outerDeg);
-            lc.shadowIndex  = JsonUtil::GetOr<int32_t>(lcJ, "shadowIndex", lc.shadowIndex);
-            lc.lightingMask = JsonUtil::GetOr<uint32_t>(lcJ, "lightingMask", lc.lightingMask);
+            lc.shadowIndex    = JsonUtil::GetOr<int32_t>(lcJ, "shadowIndex", lc.shadowIndex);
+            lc.lightingMask   = JsonUtil::GetOr<uint32_t>(lcJ, "lightingMask", lc.lightingMask);
+            lc.areaSize       = JsonUtil::GetOr<XMFLOAT2>(lcJ, "areaSize", lc.areaSize);
+            lc.secondaryColor = JsonUtil::GetOr<XMFLOAT3>(lcJ, "secondaryColor", lc.secondaryColor);
+            lc.cookieMode     = JsonUtil::GetOr<int32_t>(lcJ, "cookieMode", lc.cookieMode);
+            lc.cookieTexGuid  = JsonUtil::GetOr<std::string>(lcJ, "cookieTexGuid", "");
+            if (state.assetDb && !lc.cookieTexGuid.empty()) {
+                lc.cookieSrv = state.assetDb->LoadTextureByGuid(lc.cookieTexGuid, true);
+            }
             scene.AddLight(newId, lc);
+        }
+
+        if (ent.contains("animator")) {
+            const auto& aJ = ent["animator"];
+            const std::string modelGuid = JsonUtil::GetOr<std::string>(aJ, "modelGuid", "");
+            if (state.assetDb && !modelGuid.empty()) {
+                std::string err;
+                if (auto asset = state.assetDb->LoadModelAssetByGuid(modelGuid, err)) {
+                    AnimatorComponent anim{};
+                    anim.modelAsset  = asset;
+                    anim.clipIndex   = JsonUtil::GetOr<int32_t>(aJ, "clipIndex", 0);
+                    anim.currentTime = JsonUtil::GetOr<float>(aJ, "currentTime", 0.0f);
+                    anim.speed       = JsonUtil::GetOr<float>(aJ, "speed", 1.0f);
+                    anim.playing     = JsonUtil::GetOr<bool>(aJ, "playing", true);
+                    anim.loop        = JsonUtil::GetOr<bool>(aJ, "loop", true);
+                    anim.bindPose    = JsonUtil::GetOr<bool>(aJ, "bindPose", false);
+                    if (aJ.contains("extraAnimGuids") && aJ["extraAnimGuids"].is_array()) {
+                        for (const auto& g : aJ["extraAnimGuids"]) {
+                            const std::string animGuid = g.get<std::string>();
+                            std::vector<AnimationClip> extra;
+                            std::string animErr;
+                            if (state.assetDb->LoadAnimationClipsByGuid(animGuid, extra, animErr)) {
+                                anim.extraAnimGuids.push_back(animGuid);
+                                for (auto& c : extra) {
+                                    anim.extraClips.push_back(std::move(c));
+                                }
+                            }
+                        }
+                    }
+                    scene.AddAnimator(newId, std::move(anim));
+                }
+            }
+        }
+    }
+
+    // animatorEntity を新 EntityId へリマップ
+    for (const auto& ent : root["entities"]) {
+        const EntityId oldId = JsonUtil::GetOr<EntityId>(ent, "id", kInvalidEntity);
+        if (auto it = idMap.find(oldId); it != idMap.end() && ent.contains("meshRenderer")) {
+            const EntityId oldAnimId = JsonUtil::GetOr<EntityId>(ent["meshRenderer"], "animatorEntity", kInvalidEntity);
+            if (oldAnimId != kInvalidEntity) {
+                if (auto ait = idMap.find(oldAnimId); ait != idMap.end()) {
+                    if (auto* mr = scene.GetMeshRenderer(it->second)) {
+                        mr->animatorEntity = ait->second;
+                    }
+                }
+            }
         }
     }
 
@@ -439,6 +511,7 @@ bool SceneSerializer::LoadScene(
     }
 
     scene.UpdateTransforms();
+    scene.UpdateAnimations(0.0f);
     UpdateCurrentSceneTracking(filePath, state);
     outError.clear();
     return true;

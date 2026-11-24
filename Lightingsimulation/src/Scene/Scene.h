@@ -30,6 +30,10 @@ public:
     LightComponent*           GetLight(EntityId id);
     const LightComponent*     GetLight(EntityId id) const;
 
+    AnimatorComponent&        AddAnimator(EntityId id, const AnimatorComponent& comp);
+    AnimatorComponent*        GetAnimator(EntityId id);
+    const AnimatorComponent*  GetAnimator(EntityId id) const;
+
     /// 親子関係を設定する（循環参照を防止し、子孫に dirty を伝播させる）。
     bool SetParent(EntityId child, EntityId newParent);
 
@@ -43,6 +47,9 @@ public:
     /// 親から子へ WorldMatrix と WorldInvTranspose を更新する。
     void UpdateTransforms();
 
+    /// アクティブな AnimatorComponent の時間を進めてボーン行列を更新する。
+    void UpdateAnimations(float deltaTime);
+
     /// LightComponent を持つアクティブなエンティティを RenderContext::lights へ同期する。
     void SyncLightsToContext(RenderContext& ctx) const;
 
@@ -50,7 +57,11 @@ public:
     bool IsActiveInHierarchy(EntityId id) const;
 
 private:
-    EntityId DuplicateEntityRecursive(EntityId sourceId, EntityId newParent);
+    EntityId DuplicateEntityRecursive(
+        EntityId sourceId,
+        EntityId newParent,
+        std::unordered_map<EntityId, EntityId>& outIdMap
+    );
     void     UpdateTransformRecursive(EntityId id, const DirectX::XMMATRIX& parentWorld, bool parentDirty);
 
     EntityId                                      m_nextId = 1;
@@ -59,4 +70,5 @@ private:
     std::unordered_map<EntityId, HierarchyComponent>    m_hierarchies;
     std::unordered_map<EntityId, MeshRendererComponent> m_renderers;
     std::unordered_map<EntityId, LightComponent>        m_lights;
+    std::unordered_map<EntityId, AnimatorComponent>     m_animators;
 };

@@ -367,19 +367,68 @@ void InspectorPanel::Draw(Scene& scene, RenderContext& ctx, EditorState& state) 
 
     if (auto* lc = scene.GetLight(id)) {
         if (ImGui::CollapsingHeader("LightComponent", ImGuiTreeNodeFlags_DefaultOpen)) {
-            const char* typeNames[] = { "Directional", "Point", "Spot" };
+            const char* typeNames[] = {
+                "Directional", "Point", "Spot", "Area (Rect)", "Tube (Capsule)", "Hemisphere", "Projector (Cookie)"
+            };
             int typeIdx = static_cast<int>(lc->type);
-            if (ImGui::Combo("Light Type", &typeIdx, typeNames, 3)) {
+            if (ImGui::Combo("Light Type", &typeIdx, typeNames, IM_ARRAYSIZE(typeNames))) {
                 lc->type = static_cast<LightType>(typeIdx);
             }
-            ImGui::ColorEdit3("Light Color", &lc->color.x);
-            ImGui::SliderFloat("Light Intensity", &lc->intensity, 0.0f, 20.0f);
-            if (lc->type != LightType::Directional) {
+            ImGui::ColorEdit3(lc->type == LightType::Hemisphere ? "Sky Color" : "Light Color", &lc->color.x);
+            if (lc->type == LightType::Hemisphere) {
+                ImGui::ColorEdit3("Ground Color", &lc->secondaryColor.x);
+            }
+            ImGui::SliderFloat("Light Intensity", &lc->intensity, 0.0f, 30.0f);
+
+            if (lc->type != LightType::Directional && lc->type != LightType::Hemisphere) {
                 ImGui::SliderFloat("Light Range", &lc->range, 0.5f, 30.0f);
             }
-            if (lc->type == LightType::Spot) {
+            if (lc->type == LightType::Spot || lc->type == LightType::Projector) {
                 ImGui::SliderFloat("Inner Deg", &lc->innerDeg, 1.0f, 80.0f);
                 ImGui::SliderFloat("Outer Deg", &lc->outerDeg, 2.0f, 89.0f);
+            }
+            if (lc->type == LightType::AreaRect) {
+                ImGui::SliderFloat("Area Width",  &lc->areaSize.x, 0.1f, 10.0f);
+                ImGui::SliderFloat("Area Height", &lc->areaSize.y, 0.1f, 10.0f);
+            } else if (lc->type == LightType::Tube) {
+                ImGui::SliderFloat("Tube Length", &lc->areaSize.x, 0.1f, 10.0f);
+                ImGui::SliderFloat("Tube Radius", &lc->areaSize.y, 0.02f, 2.0f);
+            } else if (lc->type == LightType::Projector) {
+                const char* cookieModes[] = { "Window Grid", "Stained Glass", "Circle Gobo", "Custom Texture" };
+                int modeIdx = (lc->cookieMode == -2) ? 0 : (lc->cookieMode == -3 ? 1 : (lc->cookieMode == -4 ? 2 : 3));
+                if (ImGui::Combo("Cookie Pattern", &modeIdx, cookieModes, 4)) {
+                    lc->cookieMode = (modeIdx == 0) ? -2 : (modeIdx == 1 ? -3 : (modeIdx == 2 ? -4 : 0));
+                }
+                if (lc->cookieMode == 0) {
+                    ImGui::Text("Cookie Tex: %s", lc->cookieSrv ? "Assigned" : "None");
+                    if (state.assetDb && ImGui::BeginDragDropTarget()) {
+                        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_GUID")) {
+                            const std::string droppedGuid(static_cast<const char*>(payload->Data));
+                            if (const auto* rec = state.assetDb->FindByGuid(droppedGuid); rec && rec->type == AssetType::Texture) {
+                                if (auto tex = state.assetDb->LoadTextureByGuid(droppedGuid, true)) {
+                                    lc->cookieSrv     = tex;
+                                    lc->cookieTexGuid = droppedGuid;
+                                }
+                            }
+                        }
+                        ImGui::EndDragDropTarget();
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Pick Tex...")) {
+                        std::string pickedGuid;
+                        if (auto picked = PickTextureFile(state.hwnd, state.device, state.context, state.assetDb, true, pickedGuid)) {
+                            lc->cookieSrv     = picked;
+                            lc->cookieTexGuid = pickedGuid;
+                        }
+                    }
+                    if (lc->cookieSrv) {
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("Clear##cookie")) {
+                            lc->cookieSrv.Reset();
+                            lc->cookieTexGuid.clear();
+                        }
+                    }
+                }
             }
 
             ImGui::Separator();
@@ -401,6 +450,112 @@ void InspectorPanel::Draw(Scene& scene, RenderContext& ctx, EditorState& state) 
                     if ((bit % 2) == 0) {
                         ImGui::SameLine(180.0f);
                     }
+                }
+            }
+        }
+    }
+
+    if (auto* anim = scene.GetAnimator(id)) {
+        if (ImGui::CollapsingHeader("Animator", ImGuiTreeNodeFlags_DefaultOpen)) {
+            if (anim->modelAsset) {
+                const auto& baseClips  = anim->modelAsset->animations;
+                const size_t baseCount = baseClips.size();
+                const size_t totalCount = baseCount + anim->extraClips.size();
+
+                auto getClipAt = [&](size_t idx) -> const AnimationClip* {
+                    return (idx < baseCount) ? &baseClips[idx] : &anim->extraClips[idx - baseCount];
+                };
+
+                if (totalCount > 0) {
+                    const int32_t safeIdx = std::clamp(anim->clipIndex, 0, static_cast<int32_t>(totalCount) - 1);
+                    const AnimationClip* activeClip = getClipAt(static_cast<size_t>(safeIdx));
+                    if (ImGui::BeginCombo("Clip", activeClip->name.c_str())) {
+                        for (size_t ci = 0; ci < totalCount; ++ci) {
+                            const auto* c = getClipAt(ci);
+                            const std::string itemLabel = c->name + "##clip" + std::to_string(ci);
+                            if (ImGui::Selectable(itemLabel.c_str(), safeIdx == static_cast<int32_t>(ci))) {
+                                anim->clipIndex   = static_cast<int32_t>(ci);
+                                anim->currentTime = 0.0f;
+                            }
+                        }
+                        ImGui::EndCombo();
+                    }
+
+                    if (ImGui::Button(anim->playing ? "Pause" : "Play")) {
+                        anim->playing = !anim->playing;
+                    }
+                    ImGui::SameLine();
+                    ImGui::Checkbox("Loop", &anim->loop);
+                    ImGui::SameLine();
+                    ImGui::Checkbox("Bind Pose", &anim->bindPose);
+
+                    const float durSec = (std::max)(activeClip->GetDurationSeconds(), 0.001f);
+                    ImGui::SliderFloat("Time (s)", &anim->currentTime, 0.0f, durSec, "%.2f");
+                    ImGui::SliderFloat("Speed", &anim->speed, -2.0f, 3.0f, "%.2fx");
+                } else {
+                    ImGui::TextDisabled("No animation clips.");
+                }
+
+                auto appendAnimByGuid = [&](const std::string& animGuid) {
+                    if (!state.assetDb || animGuid.empty()) {
+                        return;
+                    }
+                    std::vector<AnimationClip> loaded;
+                    std::string err;
+                    if (state.assetDb->LoadAnimationClipsByGuid(animGuid, loaded, err) && !loaded.empty()) {
+                        const int32_t firstNewIdx = static_cast<int32_t>(baseCount + anim->extraClips.size());
+                        anim->extraAnimGuids.push_back(animGuid);
+                        for (auto& c : loaded) {
+                            anim->extraClips.push_back(std::move(c));
+                        }
+                        anim->clipIndex   = firstNewIdx;
+                        anim->currentTime = 0.0f;
+                        anim->playing     = true;
+                        anim->bindPose    = false;
+                    } else if (!err.empty()) {
+                        state.modelError = err;
+                    }
+                };
+
+                if (ImGui::Button("+ Add Animation...")) {
+                    wchar_t fileBuf[MAX_PATH] = {};
+                    OPENFILENAMEW ofn{};
+                    ofn.lStructSize = sizeof(ofn);
+                    ofn.hwndOwner   = state.hwnd;
+                    ofn.lpstrFilter = L"Animation Models (*.fbx;*.gltf;*.glb;*.dae)\0*.fbx;*.gltf;*.glb;*.dae\0All Files (*.*)\0*.*\0";
+                    ofn.lpstrFile   = fileBuf;
+                    ofn.nMaxFile    = MAX_PATH;
+                    ofn.Flags       = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+                    if (GetOpenFileNameW(&ofn)) {
+                        AssetRecord rec{};
+                        if (state.assetDb && state.assetDb->ImportFile(std::filesystem::path(fileBuf), rec, AssetType::Model)) {
+                            appendAnimByGuid(rec.guid);
+                        }
+                    }
+                }
+                if (state.assetDb && ImGui::BeginDragDropTarget()) {
+                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_GUID")) {
+                        const std::string droppedGuid(static_cast<const char*>(payload->Data));
+                        if (const auto* rec = state.assetDb->FindByGuid(droppedGuid); rec && rec->type == AssetType::Model) {
+                            appendAnimByGuid(droppedGuid);
+                        }
+                    }
+                    ImGui::EndDragDropTarget();
+                }
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+                    ImGui::SetTooltip("別 FBX (Mixamo 等) からモーションのみ追加します（Project からのドロップにも対応）");
+                }
+                if (!anim->extraClips.empty()) {
+                    ImGui::SameLine();
+                    if (ImGui::Button("Clear Extra")) {
+                        anim->extraAnimGuids.clear();
+                        anim->extraClips.clear();
+                        anim->clipIndex = 0;
+                    }
+                }
+
+                if (anim->modelAsset->skeleton) {
+                    ImGui::TextDisabled("Bones: %zu | Clips: %zu", anim->modelAsset->skeleton->bones.size(), totalCount);
                 }
             }
         }

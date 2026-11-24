@@ -26,10 +26,17 @@ private:
         DirectX::XMFLOAT4X4 world;
     };
 
+    struct alignas(16) BoneCB {
+        UINT                hasSkinning = 0;
+        DirectX::XMFLOAT3   pad{};
+        DirectX::XMFLOAT4X4 boneMatrices[256]{};
+    };
+
     ShaderHotReload m_vs;
 
     Microsoft::WRL::ComPtr<ID3D11InputLayout>       m_inputLayout;
     Microsoft::WRL::ComPtr<ID3D11Buffer>            m_constantBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer>            m_boneCB;
     Microsoft::WRL::ComPtr<ID3D11RasterizerState>   m_rasterizerState;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilState> m_depthStencilState;
 };

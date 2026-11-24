@@ -612,7 +612,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
         ImGui::Render();
 
-        // ライト同期
+        // アニメーション更新 & ライト同期
+        g_scene.UpdateAnimations(io.DeltaTime);
         g_scene.SyncLightsToContext(g_renderCtx);
 
         // パイプライン実行

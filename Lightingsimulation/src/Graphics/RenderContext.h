@@ -88,8 +88,10 @@ struct RenderContext {
     float               time = 0.0f;
 
     // ライト配列（StructuredBuffer<LightData> へ転送）
-    std::vector<LightData> lights;
-    DirectX::XMFLOAT4X4    lightViewProj{};
+    static constexpr size_t kMaxCookieTextures = 4;
+    std::vector<LightData>                 lights;
+    std::vector<ID3D11ShaderResourceView*> cookieSrvs;
+    DirectX::XMFLOAT4X4                    lightViewProj{};
     DirectX::XMFLOAT3      lightDir{ 0.577f, -0.577f, 0.577f }; // ShadowPass 用メインライト方向
 
     // IBL 設定

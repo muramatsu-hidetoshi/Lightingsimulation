@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "../Graphics/AnimationData.h"
 #include "../Graphics/LightData.h"
 
 class Mesh;
@@ -58,6 +59,7 @@ struct MeshRendererComponent {
     std::string                                      modelGuid;
     int32_t                                          modelMeshIndex   = -1;
     std::shared_ptr<ModelAsset>                      modelAsset;      // アセット寿命の共有所有
+    EntityId                                         animatorEntity   = kInvalidEntity; // スキニング時の参照先 Animator
     std::vector<std::shared_ptr<Material>>           materials;       // スロット別マテリアル（共有 / Make Unique 対応）
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> overrideAlbedoSrv; // ノード個別の上書きテクスチャ
     std::string                                      overrideAlbedoGuid;
@@ -72,6 +74,20 @@ struct MeshRendererComponent {
     bool                                             castShadow       = true;
 };
 
+/// スキンメッシュのアニメーション再生状態と計算済みボーン行列を保持するコンポーネント。
+struct AnimatorComponent {
+    std::shared_ptr<ModelAsset>       modelAsset;
+    std::vector<std::string>          extraAnimGuids;
+    std::vector<AnimationClip>        extraClips;
+    int32_t                           clipIndex   = 0;
+    float                             currentTime = 0.0f; // 秒
+    float                             speed       = 1.0f;
+    bool                              playing     = true;
+    bool                              loop        = true;
+    bool                              bindPose    = false;
+    std::vector<DirectX::XMFLOAT4X4>  boneMatrices;
+};
+
 /// ライト固有のパラメータを保持するコンポーネント（位置・向きは TransformComponent から取得）。
 struct LightComponent {
     LightType         type = LightType::Point;
@@ -82,4 +98,11 @@ struct LightComponent {
     float             outerDeg     = 32.0f;
     int32_t           shadowIndex  = -1;
     uint32_t          lightingMask = 0;
+
+    // 拡張ライト用パラメータ
+    DirectX::XMFLOAT2 areaSize{ 2.0f, 1.2f };              // Area: (幅, 高さ) / Tube: (長さ, 半径)
+    DirectX::XMFLOAT3 secondaryColor{ 0.22f, 0.18f, 0.15f }; // Hemisphere: 地面色
+    int32_t           cookieMode = -2;                     // Projector: -2=WindowGrid, -3=StainedGlass, -4=CircleGobo, 0=CustomTex
+    std::string       cookieTexGuid;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> cookieSrv;
 };

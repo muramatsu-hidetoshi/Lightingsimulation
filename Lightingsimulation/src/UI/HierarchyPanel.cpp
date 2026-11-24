@@ -79,30 +79,36 @@ void HierarchyPanel::Draw(Scene& scene, EditorState& state) {
     }
 
     ImGui::SameLine();
-    if (ImGui::Button("+ Point")) {
-        const EntityId ptId = scene.CreateEntity("PointLight");
-        scene.SetPosition(ptId, { 1.5f, 1.5f, -1.5f });
-        LightComponent lc{};
-        lc.type      = LightType::Point;
-        lc.color     = { 1.0f, 0.9f, 0.7f };
-        lc.intensity = 5.0f;
-        lc.range     = 8.0f;
-        scene.AddLight(ptId, lc);
-        state.selectedEntity = ptId;
+    if (ImGui::Button("+ Light")) {
+        ImGui::OpenPopup("AddLightPopup");
     }
-
-    ImGui::SameLine();
-    if (ImGui::Button("+ Spot")) {
-        const EntityId spId = scene.CreateEntity("SpotLight");
-        scene.SetPosition(spId, { -2.0f, 2.5f, 1.5f });
-        scene.SetRotationEulerDeg(spId, { 35.0f, 135.0f, 0.0f });
-        LightComponent lc{};
-        lc.type      = LightType::Spot;
-        lc.color     = { 0.8f, 0.9f, 1.0f };
-        lc.intensity = 8.0f;
-        lc.range     = 12.0f;
-        scene.AddLight(spId, lc);
-        state.selectedEntity = spId;
+    if (ImGui::BeginPopup("AddLightPopup")) {
+        auto spawnLight = [&](const char* label, LightType type, const XMFLOAT3& pos, const XMFLOAT3& rotDeg, const XMFLOAT3& col, float inten) {
+            if (ImGui::MenuItem(label)) {
+                const EntityId lid = scene.CreateEntity(label);
+                scene.SetPosition(lid, pos);
+                scene.SetRotationEulerDeg(lid, rotDeg);
+                LightComponent lc{};
+                lc.type      = type;
+                lc.color     = col;
+                lc.intensity = inten;
+                lc.range     = 12.0f;
+                if (type == LightType::Tube) {
+                    lc.areaSize = { 2.5f, 0.15f };
+                } else if (type == LightType::AreaRect) {
+                    lc.areaSize = { 2.0f, 1.5f };
+                }
+                scene.AddLight(lid, lc);
+                state.selectedEntity = lid;
+            }
+        };
+        spawnLight("Point Light",      LightType::Point,      { 1.5f, 1.5f, -1.5f },  { 0.0f, 0.0f, 0.0f },    { 1.0f, 0.9f, 0.7f }, 5.0f);
+        spawnLight("Spot Light",       LightType::Spot,       { -2.0f, 2.5f, 1.5f },  { 35.0f, 135.0f, 0.0f }, { 0.8f, 0.9f, 1.0f }, 8.0f);
+        spawnLight("Area Light (Rect)",LightType::AreaRect,   { 0.0f, 2.2f, -2.0f },  { 25.0f, 0.0f, 0.0f },   { 1.0f, 0.96f, 0.9f }, 6.0f);
+        spawnLight("Tube Light",       LightType::Tube,       { 0.0f, 2.0f, -1.2f },  { 0.0f, 0.0f, 0.0f },    { 0.4f, 0.95f, 1.0f }, 6.0f);
+        spawnLight("Hemisphere Light", LightType::Hemisphere, { 0.0f, 3.0f, 0.0f },   { 0.0f, 0.0f, 0.0f },    { 0.45f, 0.7f, 1.0f }, 0.8f);
+        spawnLight("Projector Light",  LightType::Projector,  { -1.8f, 2.8f, -1.8f }, { 40.0f, 45.0f, 0.0f },  { 1.0f, 0.95f, 0.85f }, 12.0f);
+        ImGui::EndPopup();
     }
 
     ImGui::SameLine();

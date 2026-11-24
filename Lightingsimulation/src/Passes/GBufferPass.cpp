@@ -45,10 +45,12 @@ bool GBufferPass::Initialize(ID3D11Device* device) {
     }
 
     constexpr D3D11_INPUT_ELEMENT_DESC inputLayoutDesc[] = {
-        { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT,    0, offsetof(Vertex, position), D3D11_INPUT_PER_VERTEX_DATA, 0 },
-        { "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT,    0, offsetof(Vertex, normal),   D3D11_INPUT_PER_VERTEX_DATA, 0 },
-        { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,       0, offsetof(Vertex, uv),       D3D11_INPUT_PER_VERTEX_DATA, 0 },
-        { "TANGENT",  0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(Vertex, tangent),  D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "POSITION",     0, DXGI_FORMAT_R32G32B32_FLOAT,    0, offsetof(Vertex, position),    D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "NORMAL",       0, DXGI_FORMAT_R32G32B32_FLOAT,    0, offsetof(Vertex, normal),      D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "TEXCOORD",     0, DXGI_FORMAT_R32G32_FLOAT,       0, offsetof(Vertex, uv),          D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "TANGENT",      0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(Vertex, tangent),     D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "BLENDINDICES", 0, DXGI_FORMAT_R32G32B32A32_UINT,  0, offsetof(Vertex, boneIndices), D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "BLENDWEIGHT",  0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(Vertex, boneWeights), D3D11_INPUT_PER_VERTEX_DATA, 0 },
     };
 
     ID3DBlob* vsBytecode = m_vs.GetBytecode();
@@ -63,7 +65,8 @@ bool GBufferPass::Initialize(ID3D11Device* device) {
     }
 
     if (!Dx11Helpers::CreateDynamicConstantBuffer<PerFrameCB>(device, m_perFrameCB) ||
-        !Dx11Helpers::CreateDynamicConstantBuffer<PerObjectCB>(device, m_perObjectCB)) {
+        !Dx11Helpers::CreateDynamicConstantBuffer<PerObjectCB>(device, m_perObjectCB) ||
+        !Dx11Helpers::CreateDynamicConstantBuffer<BoneCB>(device, m_boneCB)) {
         return false;
     }
 
@@ -182,10 +185,14 @@ void GBufferPass::Execute(RenderContext& ctx) {
     XMStoreFloat4x4(&frame.viewProj, vpMat);
     Dx11Helpers::UpdateConstantBuffer(context, m_perFrameCB.Get(), frame);
 
-    ID3D11Buffer* vsCBs[2] = { m_perFrameCB.Get(), m_perObjectCB.Get() };
+    ID3D11Buffer* vsCBs[3] = { m_perFrameCB.Get(), m_perObjectCB.Get(), m_boneCB.Get() };
     ID3D11Buffer* psCBs[1] = { m_perObjectCB.Get() };
-    context->VSSetConstantBuffers(0, 2, vsCBs);
+    context->VSSetConstantBuffers(0, 3, vsCBs);
     context->PSSetConstantBuffers(1, 1, psCBs);
+
+    BoneCB boneCb{};
+    Dx11Helpers::UpdateConstantBuffer(context, m_boneCB.Get(), boneCb);
+    bool lastWasSkinned = false;
 
     ID3D11SamplerState* samp = m_linearWrapSampler.Get();
     context->PSSetSamplers(0, 1, &samp);
@@ -354,12 +361,38 @@ void GBufferPass::Execute(RenderContext& ctx) {
             if (!mr || !tr) {
                 continue;
             }
+
+            const XMFLOAT4X4* worldPtr     = &tr->worldMatrix;
+            const XMFLOAT4X4* worldInvTPtr = &tr->worldInvTranspose;
+            const AnimatorComponent* anim  = nullptr;
+            if (mr->mesh && mr->mesh->IsSkinned() && mr->animatorEntity != kInvalidEntity) {
+                anim = ctx.scene->GetAnimator(mr->animatorEntity);
+                if (const auto* animTr = ctx.scene->GetTransform(mr->animatorEntity)) {
+                    worldPtr     = &animTr->worldMatrix;
+                    worldInvTPtr = &animTr->worldInvTranspose;
+                }
+            }
+
+            if (anim && !anim->boneMatrices.empty()) {
+                boneCb.hasSkinning = 1u;
+                const size_t cnt = (std::min)(anim->boneMatrices.size(), static_cast<size_t>(256));
+                for (size_t bi = 0; bi < cnt; ++bi) {
+                    boneCb.boneMatrices[bi] = anim->boneMatrices[bi];
+                }
+                Dx11Helpers::UpdateConstantBuffer(context, m_boneCB.Get(), boneCb);
+                lastWasSkinned = true;
+            } else if (lastWasSkinned) {
+                boneCb.hasSkinning = 0u;
+                Dx11Helpers::UpdateConstantBuffer(context, m_boneCB.Get(), boneCb);
+                lastWasSkinned = false;
+            }
+
             drawSingleRenderer(
                 mr->mesh,
                 &mr->materials,
                 mr->overrideAlbedoSrv.Get(),
-                tr->worldMatrix,
-                tr->worldInvTranspose,
+                *worldPtr,
+                *worldInvTPtr,
                 mr->albedo,
                 mr->metallic,
                 mr->roughness,

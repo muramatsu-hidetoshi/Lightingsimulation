@@ -66,6 +66,9 @@
     <ClCompile Include="src\Graphics\ShaderHotReload.cpp">
       <Filter>src\Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="src\Graphics\AnimationData.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="src\Graphics\Mesh.cpp">
       <Filter>src\Graphics</Filter>
     </ClCompile>
@@ -154,6 +157,9 @@
     </ClInclude>
     <ClInclude Include="src\Core\SceneSerializer.h">
       <Filter>src\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Graphics\AnimationData.h">
+      <Filter>src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="src\Graphics\Dx11Helpers.h">
       <Filter>src\Graphics</Filter>

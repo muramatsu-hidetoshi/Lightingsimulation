@@ -3,6 +3,7 @@
 #include <d3d11.h>
 #include <DirectXMath.h>
 #include <wrl/client.h>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,8 @@ struct Vertex {
     DirectX::XMFLOAT3 normal;
     DirectX::XMFLOAT2 uv;
     DirectX::XMFLOAT4 tangent; // xyz: 接線, w: 従接線符号 (+1 / -1)
+    uint32_t          boneIndices[4]{ 0, 0, 0, 0 };
+    float             boneWeights[4]{ 0.0f, 0.0f, 0.0f, 0.0f };
 };
 
 /// モデル内のマテリアル単位の描画範囲。
@@ -70,6 +73,8 @@ public:
     const std::vector<ModelMaterial>& GetMaterials() const { return m_materials; }
     std::vector<ModelMaterial>&       GetMaterialsMutable() { return m_materials; }
     bool IsValid() const { return m_vertexBuffer && m_indexBuffer && m_indexCount > 0; }
+    bool IsSkinned() const { return m_isSkinned; }
+    void SetSkinned(bool skinned) { m_isSkinned = skinned; }
 
 private:
     bool CreateBuffers(
@@ -83,6 +88,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_vertexBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_indexBuffer;
     UINT                                 m_indexCount = 0;
+    bool                                 m_isSkinned  = false;
     std::vector<SubMesh>                 m_subMeshes;
     std::vector<ModelMaterial>           m_materials;
 };
