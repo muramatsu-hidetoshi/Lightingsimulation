@@ -1,59 +1,68 @@
 # プロジェクト引き継ぎ書：LightingSimulation (DX11)
 
 ## 1. プロジェクト概要・目的
-- **目的**: 就活プレゼン向けの「光の実験サンドボックス」。ガチPBR（バイオ7級のリアル表現）と2.5DセルルックPBRを自由な組み合わせで試せるツール。
-- **解決したい課題（旧環境からの刷新理由）**:
-  - アニメ調固定でPBRをねじ込めない問題を解消する。
-  - ポストエフェクト（ワールドスタイル）が強すぎてマテリアル・ライト差が潰れる問題を、HDRリニアワークフローと責務分離で解消する。
-- **進め方**: ユーザーは Microsoft Visual Studio (`.slnx`/`.vcxproj`) で作業するスタイルを希望。設計や実装は段階的・対話的に進めたい。
+- **目的**: 就活プレゼン・検証向けの「ライティング実験サンドボックス」。ガチ PBR と 2.5D セルルック PBR を自由な組み合わせ・リアルタイム編集で試せる DirectX 11 ツール。
+- **進め方**: ユーザーは理論解説や `/plan`、`/grill-me` を交えながら段階的に開発・実機確認を進めるスタイルを希望。説明はわかりやすく丁寧に。
 
 ---
 
-## 2. 環境・現在の実装状況
+## 2. 環境・ビルド手順
 - **プロジェクトパス**: `C:\Users\hide\source\repos\Lightingsimulation`
-- **IDE / ツールセット**: Visual Studio 2026 (`VCProjectVersion` 18.0 / `v145` / `C++20` / `Unicode` / `/utf-8` 設定済み)
-- **実装済み**:
-  - `Lightingsimulation/src/main.cpp`: Win32 ウィンドウ生成、DX11 初期化（`ComPtr`、`_DEBUG` 時デバッグレイヤー有効、`WM_SIZE` リサイズ対応）、濃紺での画面クリア＋`Present` まで実装済み。
-  - `CL.exe` でのコンパイルは警告・エラー 0 を確認済み（MVS上での x64 / Debug F5 起動確認待ち）。
-- **未実装**: ImGui 組み込み、各レンダリングパス、シェーダー実装。
+- **IDE / ツールセット**: Visual Studio 2026 (`VCProjectVersion` 18.0 / `v145` / `C++20` / `Unicode` / `/utf-8`)
+- **外部ライブラリ (`Lightingsimulation/external/`)**: `imgui` (Docking 対応), `imguizmo`, `assimp`, `stb`, `nlohmann/json`
+- **MSBuild コマンド (`Debug | x64`)**:
+  ```powershell
+  & "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" Lightingsimulation\Lightingsimulation.vcxproj /p:Configuration=Debug /p:Platform=x64 /m /v:minimal
+  ```
+- **シェーダーコンパイル検証 (`fxc.exe`)**:
+  ```powershell
+  "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe"
+  ```
 
 ---
 
-## 3. 確定済みの描画パイプライン設計図
+## 3. 現在の実装済みアーキテクチャ
 
-### 全体アーキテクチャ
-- **ベース方式**: **Deferred Rendering (Pixel Shader)**
-  - 将来 Clustered Shading を載せる場合は Lighting Pass のみ Compute Shader に差し替える。
-- **C++ 構造**:
-  - `RenderContext`: G-Buffer、Shadow/SSAO/SSR、HDR Ping-Pong バッファ (`hdrA`/`hdrB`, `SwapHDR()`)、ライト・カメラ情報を保持。
-  - `RenderPass`: `bool enabled` と `Execute(RenderContext& ctx)` を持ち、各パス終了時に `ClearBindings()`（SRV/RTV アンバインド）を必ず実行する。
-  - `ShaderHotReload`: `std::filesystem::last_write_time` で監視。仮コンパイル成功時のみ `ComPtr` を差し替え、失敗時は旧シェーダーを維持し ImGui にエラーを表示。
+### 描画パイプライン実行順 (`Lightingsimulation/src/main.cpp`)
+1. **`ShadowPass`** (`shaders/Shadow.hlsl`): メイン平行光源 (`ctx.lightDir`) 用深度マップ (`R32_TYPELESS`)
+2. **`GBufferPass`** (`shaders/GBuffer.hlsl`):
+   - MRT 4 枚 + Depth (`RT0`: Albedo/Metallic, `RT1`: Normal/Roughness, `RT2`: MaterialID/LightingID/OutlineMask, `RT3`: `EntityId` `R32_UINT`)
+   - プリミティブ・Assimp モデル・スキニングアニメーション (`BoneCB`) 対応
+3. **`SSAOPass`** (`shaders/SSAO.hlsl`): `R8_UNORM` + Bilateral Blur
+4. **`LightingPass`** (`shaders/Lighting.hlsl`):
+   - **統一 `LightData` (112 bytes, `StructuredBuffer<LightData>`) 全 11 種**:
+     - `Directional (0)`, `Point (1)`, `Spot (2)`, `AreaRect (3)`, `Tube (4)`, `Hemisphere (5)`, `Projector (6)`
+     - `AreaDisk (7)`, `AreaSphere (8)`, `AreaRing (9)`, `IES (10)`（`AreaRect` / `AreaDisk` は Textured Area Light にも対応）
+   - **Split-Sum IBL (`IBLResources` + `shaders/IBLBake.hlsl`)**:
+     - 512×512 Cubemap、`LoadFromHdr()`（`.hdr` Equirectangular → Cubemap + Irradiance/Prefilter 再ベイク）、`ResetToProcedural()`、Y 軸回転 (`iblRotation`)
+   - **2.5D 階調化カーブ**:
+     - `256×1` 動的テクスチャ (`R32G32_FLOAT`, `t16`) に Direct / Indirect カーブを格納（Step/Linear モード、`0.008` フェザー）
+   - **Lighting Layers (ID 0..7)** & 各種シェーディングモデル（PBR / Clay / Hologram / AnimeRim / SSS / Painterly / Comic 等）
+5. **`SSRPass`** (`shaders/SSR.hlsl`): スクリーンスペース反射
+6. **`VolumetricFogPass`** (`shaders/VolumetricFog.hlsl`): 1/2 解像度レイマーチング（Sun ShadowMap 連動ゴッドレイ + Point/Spot/Sphere/IES 霧散乱 + Height Fog + Bilateral Blur）
+7. **`EdgeRimPass`** (`shaders/EdgeRim.hlsl`): 深度・法線アウトライン + スクリーンスペース・リムライト
+8. **`BloomPass`** (`shaders/Bloom.hlsl`): Bloom + ディフュージョンフィルター
+9. **`ToneMapPass`** (`shaders/ToneMap.hlsl`): ACES トーンマップ + カラーグレーディング・ビネット・色収差（SMAA 有効時は `ctx.ldrColor` へ出力）
+10. **`SMAAPass`** (`shaders/SMAA.hlsl`): 3 パス（Edge Detection / Blending Weight / Neighborhood Blending）でバックバッファへ出力（`Edges` / `Weights` デバッグ表示対応）
 
-### G-Buffer 構成（3枚 + Depth）
-- **RT0 (`R8G8B8A8_UNORM_SRGB`)**: Albedo (RGB) / Metallic (A) ※リニア空間計算
-- **RT1 (`R16G16B16A16_FLOAT`)**: World Normal (RGB, カプセル法線ブレンド済み) / Roughness (A)
-- **RT2 (`R8G8B8A8_UINT`)**: MaterialID (R) / LightingID (G) / OutlineMask (B) / 予備 (A)
-- **Depth (`R24G8_TYPELESS`)**: 深度（ワールド座標は逆行列で復元し帯域節約。SSAO/SSR/アウトライン/リムでも使用）
-
-### 実行パス順
-1. **Shadow Pass**: ライトごと深度マップ (`R32_TYPELESS`)、影 ON/OFF 対応
-2. **G-Buffer Pass**: 上記 MRT 3枚 + Depth 出力
-3. **SSAO Pass** (ON/OFF可): `R8_UNORM` + Bilateral Blur（2.5Dでは影色マスクにも応用）
-4. **Lighting Pass** (`R16G16B16A16_FLOAT` HDR出力・1.0以上をクランプせず保持):
-   - `StructuredBuffer<LightData>` 1本に統一（平行・点・スポット + IESプロファイル + `shadowIndex` + `lightingID`）。
-   - **PBR**: GGX + Smith-GGX + Fresnel-Schlick + Split-Sum IBL。
-   - **2.5D融合**: `NdotL`（直接光Diffuse）と間接光Diffuseのみ階調化カーブ＋間接光彩度調整。SpecularはPBRを活かす。`LightingID` でキャラのみライト仰角を寝かせる。
-5. **SSR Pass** (ON/OFF可): Lighting 直後の HDR バッファを参照してレイマーチングし、IBL Specular とブレンド。
-6. **PostProcess / World Style Pass** (HDR Ping-Pong):
-   - ① **アウトライン**（リニア深度＋法線エッジ検出、`OutlineMask` 適用）＋ **スクリーンスペース・リムライト**（深度差で輪郭内側にHDR加算）
-   - ② **Bloom ＋ ディフュージョンフィルター**（縮小ブラー共用、Bloomは加算、ディフュージョンはScreen合成）
-   - ③ **Tone Mapping (ACES等) ＋ ガンマ補正**（`0〜1` sRGB へ圧縮）
-   - ④ **カラーグレーディング / ビネット / 色収差**
-7. **ImGui Pass**: 全パラメータ調整、G-Buffer/中間テクスチャプレビュー、プリセット保存。
+### エディタ UI・操作・シーン管理
+- **ウィンドウ & DockSpace (`src/main.cpp`)**:
+  - 最大化起動 (`SW_SHOWMAXIMIZED`)・リサイズ追従、`imgui_layout_v2.ini` + `DockBuilder` 初期構築（`Reset Layout` 対応）、上部メニューバー（`View Mode`, `Panels`, `Reset Layout`, `FPS/GPU`）。
+  - 中央 3D ビューポート左上に Unity 風 Gizmo ベクターアイコンバー（Move/Rotate/Scale/Local-World）を配置。
+- **3D ビューポート・ピッキング**: `RenderContext::PickEntityAt()`（1×1 ステージングコピー、ライトアイコンクリック優先、ドラッグ < 4px の左クリック解放時）。
+- **UI パネル**:
+  - `ControlPanel.cpp`: 4 タブ構成（`Lighting` / `2.5D / Cel` / `Post & AA` / `System`）、Direct/Indirect 階調化カーブグラフエディタ、`Buffer Preview`。
+  - `HierarchyPanel.cpp`: 親子階層管理・複製・削除・プリミティブ/ライト/モデル追加。
+  - `InspectorPanel.cpp`: Transform / MeshRenderer / Material / LightComponent 全種・テクスチャ D&D / Animator 再生制御。
+  - `ProjectPanel.cpp`: 上部 2 行ツールバー（1 行目: Import/Refresh/Search/Size、2 行目: ハイライト付き `Scene:` 入力 + `Save Scene` / `Load Scene...`）+ アセットグリッド。
+- **検証用デモシーン (`Lightingsimulation/assets/Scenes/`)**:
+  - `default.scene.json`
+  - `volumetric_fog_demo.scene.json`（ゴッドレイ・霧散乱確認用）
+  - `toon_curve_demo.scene.json`（直接光/間接光の多段階調確認用）
 
 ---
 
-## 4. 次のステップ
-1. MVS で `x64 / Debug` を選択して F5 起動（濃紺ウィンドウが出るか確認）
-2. `ImGui` の組み込み（vcpkg または `external/imgui/`）
-3. `RenderTarget` / `RenderPass` / `ShaderHotReload` の実装と、プリミティブ球体＋床の描画
+## 4. 次のチャットでの引き継ぎ・拡張候補
+1. **新規ライト 5 種の実機確認と微調整**: `Ring Light` / `Area Disk` / `Sphere Area` / `Textured Area` / `IES Light` の見た目・パラメータ調整やデモシーン作成。
+2. **Spot Light 等の個別シャドウマップ対応**: 複数ライトの影や、影付きボリューメトリック・スポットライトの実装。
+3. **TAA（Temporal Anti-Aliasing）または Clustered Shading 検討**: Velocity バッファ追加による動きのあるシーンのチラつき抑制など。
