@@ -368,7 +368,8 @@ void InspectorPanel::Draw(Scene& scene, RenderContext& ctx, EditorState& state) 
     if (auto* lc = scene.GetLight(id)) {
         if (ImGui::CollapsingHeader("LightComponent", ImGuiTreeNodeFlags_DefaultOpen)) {
             const char* typeNames[] = {
-                "Directional", "Point", "Spot", "Area (Rect)", "Tube (Capsule)", "Hemisphere", "Projector (Cookie)"
+                "Directional", "Point", "Spot", "Area (Rect)", "Tube (Capsule)",
+                "Hemisphere", "Projector (Cookie)", "Area (Disk)", "Sphere Area", "Ring Light", "IES Profile"
             };
             int typeIdx = static_cast<int>(lc->type);
             if (ImGui::Combo("Light Type", &typeIdx, typeNames, IM_ARRAYSIZE(typeNames))) {
@@ -390,43 +391,68 @@ void InspectorPanel::Draw(Scene& scene, RenderContext& ctx, EditorState& state) 
             if (lc->type == LightType::AreaRect) {
                 ImGui::SliderFloat("Area Width",  &lc->areaSize.x, 0.1f, 10.0f);
                 ImGui::SliderFloat("Area Height", &lc->areaSize.y, 0.1f, 10.0f);
+            } else if (lc->type == LightType::AreaDisk) {
+                ImGui::SliderFloat("Disk Radius", &lc->areaSize.x, 0.1f, 5.0f);
+            } else if (lc->type == LightType::AreaSphere) {
+                ImGui::SliderFloat("Sphere Radius", &lc->areaSize.x, 0.05f, 3.0f);
+            } else if (lc->type == LightType::AreaRing) {
+                ImGui::SliderFloat("Outer Radius", &lc->areaSize.x, 0.2f, 5.0f);
+                ImGui::SliderFloat("Inner Radius", &lc->areaSize.y, 0.05f, (std::max)(0.05f, lc->areaSize.x - 0.05f));
             } else if (lc->type == LightType::Tube) {
                 ImGui::SliderFloat("Tube Length", &lc->areaSize.x, 0.1f, 10.0f);
                 ImGui::SliderFloat("Tube Radius", &lc->areaSize.y, 0.02f, 2.0f);
-            } else if (lc->type == LightType::Projector) {
-                const char* cookieModes[] = { "Window Grid", "Stained Glass", "Circle Gobo", "Custom Texture" };
+            } else if (lc->type == LightType::IES) {
+                const char* iesModes[] = { "Downlight (3-Lobe)", "Batwing (Street)", "Starburst (6-Petal)", "Custom 1D Texture" };
                 int modeIdx = (lc->cookieMode == -2) ? 0 : (lc->cookieMode == -3 ? 1 : (lc->cookieMode == -4 ? 2 : 3));
-                if (ImGui::Combo("Cookie Pattern", &modeIdx, cookieModes, 4)) {
+                if (ImGui::Combo("IES Profile", &modeIdx, iesModes, 4)) {
                     lc->cookieMode = (modeIdx == 0) ? -2 : (modeIdx == 1 ? -3 : (modeIdx == 2 ? -4 : 0));
                 }
-                if (lc->cookieMode == 0) {
-                    ImGui::Text("Cookie Tex: %s", lc->cookieSrv ? "Assigned" : "None");
-                    if (state.assetDb && ImGui::BeginDragDropTarget()) {
-                        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_GUID")) {
-                            const std::string droppedGuid(static_cast<const char*>(payload->Data));
-                            if (const auto* rec = state.assetDb->FindByGuid(droppedGuid); rec && rec->type == AssetType::Texture) {
-                                if (auto tex = state.assetDb->LoadTextureByGuid(droppedGuid, true)) {
-                                    lc->cookieSrv     = tex;
-                                    lc->cookieTexGuid = droppedGuid;
-                                }
+            }
+
+            if (lc->type == LightType::Projector || lc->type == LightType::AreaRect || lc->type == LightType::AreaDisk) {
+                if (lc->type == LightType::Projector) {
+                    const char* cookieModes[] = { "Window Grid", "Stained Glass", "Circle Gobo", "Custom Texture" };
+                    int modeIdx = (lc->cookieMode == -2) ? 0 : (lc->cookieMode == -3 ? 1 : (lc->cookieMode == -4 ? 2 : 3));
+                    if (ImGui::Combo("Cookie Pattern", &modeIdx, cookieModes, 4)) {
+                        lc->cookieMode = (modeIdx == 0) ? -2 : (modeIdx == 1 ? -3 : (modeIdx == 2 ? -4 : 0));
+                    }
+                } else {
+                    const char* areaTexModes[] = { "Solid (None)", "Window Grid", "Stained Glass", "Circle Gobo", "Custom Texture" };
+                    int modeIdx = (lc->cookieMode == -1) ? 0 : (lc->cookieMode == -2 ? 1 : (lc->cookieMode == -3 ? 2 : (lc->cookieMode == -4 ? 3 : 4)));
+                    if (ImGui::Combo("Area Texture", &modeIdx, areaTexModes, 5)) {
+                        lc->cookieMode = (modeIdx == 0) ? -1 : (modeIdx == 1 ? -2 : (modeIdx == 2 ? -3 : (modeIdx == 3 ? -4 : 0)));
+                    }
+                }
+            }
+
+            if ((lc->type == LightType::Projector || lc->type == LightType::AreaRect ||
+                 lc->type == LightType::AreaDisk  || lc->type == LightType::IES) && lc->cookieMode == 0) {
+                ImGui::Text("Cookie Tex: %s", lc->cookieSrv ? "Assigned" : "None");
+                if (state.assetDb && ImGui::BeginDragDropTarget()) {
+                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_GUID")) {
+                        const std::string droppedGuid(static_cast<const char*>(payload->Data));
+                        if (const auto* rec = state.assetDb->FindByGuid(droppedGuid); rec && rec->type == AssetType::Texture) {
+                            if (auto tex = state.assetDb->LoadTextureByGuid(droppedGuid, true)) {
+                                lc->cookieSrv     = tex;
+                                lc->cookieTexGuid = droppedGuid;
                             }
                         }
-                        ImGui::EndDragDropTarget();
                     }
+                    ImGui::EndDragDropTarget();
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Pick Tex...")) {
+                    std::string pickedGuid;
+                    if (auto picked = PickTextureFile(state.hwnd, state.device, state.context, state.assetDb, true, pickedGuid)) {
+                        lc->cookieSrv     = picked;
+                        lc->cookieTexGuid = pickedGuid;
+                    }
+                }
+                if (lc->cookieSrv) {
                     ImGui::SameLine();
-                    if (ImGui::SmallButton("Pick Tex...")) {
-                        std::string pickedGuid;
-                        if (auto picked = PickTextureFile(state.hwnd, state.device, state.context, state.assetDb, true, pickedGuid)) {
-                            lc->cookieSrv     = picked;
-                            lc->cookieTexGuid = pickedGuid;
-                        }
-                    }
-                    if (lc->cookieSrv) {
-                        ImGui::SameLine();
-                        if (ImGui::SmallButton("Clear##cookie")) {
-                            lc->cookieSrv.Reset();
-                            lc->cookieTexGuid.clear();
-                        }
+                    if (ImGui::SmallButton("Clear##cookie")) {
+                        lc->cookieSrv.Reset();
+                        lc->cookieTexGuid.clear();
                     }
                 }
             }

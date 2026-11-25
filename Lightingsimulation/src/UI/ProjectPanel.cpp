@@ -185,21 +185,32 @@ void ProjectPanel::Draw(
         state.assetDb->Refresh();
     }
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(130.0f);
+    ImGui::SetNextItemWidth(95.0f);
     ImGui::InputTextWithHint("##SearchAsset", "Search...", searchBuf, sizeof(searchBuf));
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(85.0f);
+    ImGui::SetNextItemWidth(70.0f);
     ImGui::SliderFloat("##TileSize", &tileSize, 52.0f, 128.0f, "Size %.0f");
 
+    // 2行目: ハイライト付き SceneName + Save / Load Scene
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(ImVec4(0.45f, 0.78f, 1.0f, 1.0f), "Scene:");
     ImGui::SameLine();
-    ImGui::TextDisabled("|");
-    ImGui::SameLine();
+
     char sceneNameBuf[64]{};
     strncpy_s(sceneNameBuf, sizeof(sceneNameBuf), state.currentSceneName.c_str(), _TRUNCATE);
-    ImGui::SetNextItemWidth(100.0f);
-    if (ImGui::InputText("##SceneName", sceneNameBuf, sizeof(sceneNameBuf))) {
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.32f, 0.62f, 0.95f, 0.90f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.14f, 0.20f, 0.30f, 1.0f));
+    ImGui::SetNextItemWidth((std::max)(80.0f, ImGui::GetContentRegionAvail().x - 195.0f));
+    if (ImGui::InputTextWithHint("##SceneName", "Scene Name...", sceneNameBuf, sizeof(sceneNameBuf))) {
         state.currentSceneName = sceneNameBuf;
     }
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+        ImGui::SetTooltip("現在のシーン名（Save Scene 時のファイル名になります）");
+    }
+
     ImGui::SameLine();
     if (ImGui::Button("Save Scene")) {
         const std::string safeName = state.currentSceneName.empty() ? std::string("default") : state.currentSceneName;
@@ -237,8 +248,10 @@ void ProjectPanel::Draw(
 
     ImGui::Separator();
 
+    const float treeW = std::clamp(ImGui::GetContentRegionAvail().x * 0.34f, 100.0f, 160.0f);
+
     // 左ペイン: フォルダツリー
-    ImGui::BeginChild("FolderTreePane", ImVec2(180.0f, 0.0f), true);
+    ImGui::BeginChild("FolderTreePane", ImVec2(treeW, 0.0f), true);
     DrawDirectoryTreeRecursive(state.assetDb->GetAssetsRoot(), state.assetDb->GetAssetsRoot(), currentRelDir);
     ImGui::EndChild();
 

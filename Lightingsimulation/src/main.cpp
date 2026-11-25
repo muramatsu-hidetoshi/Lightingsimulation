@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "imgui.h"
+#include "imgui_internal.h"
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx11.h"
 #include "ImGuizmo.h"
@@ -370,7 +371,49 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.IniFilename  = "imgui_layout_v2.ini";
+
+    // モダン・ダークエディタテーマ適用
     ImGui::StyleColorsDark();
+    {
+        ImGuiStyle& style = ImGui::GetStyle();
+        style.WindowPadding     = ImVec2(8.0f, 8.0f);
+        style.FramePadding      = ImVec2(6.0f, 4.0f);
+        style.ItemSpacing       = ImVec2(8.0f, 5.0f);
+        style.WindowRounding    = 0.0f;
+        style.FrameRounding     = 4.0f;
+        style.GrabRounding      = 3.0f;
+        style.TabRounding       = 4.0f;
+        style.ScrollbarRounding = 4.0f;
+        style.WindowBorderSize  = 1.0f;
+        style.FrameBorderSize   = 0.0f;
+
+        ImVec4* c = style.Colors;
+        c[ImGuiCol_WindowBg]             = ImVec4(0.11f, 0.12f, 0.14f, 0.96f);
+        c[ImGuiCol_ChildBg]              = ImVec4(0.10f, 0.11f, 0.13f, 1.00f);
+        c[ImGuiCol_PopupBg]              = ImVec4(0.12f, 0.13f, 0.16f, 0.98f);
+        c[ImGuiCol_Border]               = ImVec4(0.22f, 0.24f, 0.28f, 0.70f);
+        c[ImGuiCol_FrameBg]              = ImVec4(0.17f, 0.19f, 0.23f, 1.00f);
+        c[ImGuiCol_FrameBgHovered]       = ImVec4(0.23f, 0.26f, 0.32f, 1.00f);
+        c[ImGuiCol_FrameBgActive]        = ImVec4(0.27f, 0.31f, 0.38f, 1.00f);
+        c[ImGuiCol_TitleBg]              = ImVec4(0.09f, 0.10f, 0.12f, 1.00f);
+        c[ImGuiCol_TitleBgActive]        = ImVec4(0.13f, 0.15f, 0.19f, 1.00f);
+        c[ImGuiCol_MenuBarBg]            = ImVec4(0.09f, 0.10f, 0.12f, 1.00f);
+        c[ImGuiCol_Header]               = ImVec4(0.20f, 0.34f, 0.54f, 0.55f);
+        c[ImGuiCol_HeaderHovered]        = ImVec4(0.25f, 0.45f, 0.72f, 0.80f);
+        c[ImGuiCol_HeaderActive]         = ImVec4(0.28f, 0.50f, 0.80f, 1.00f);
+        c[ImGuiCol_Button]               = ImVec4(0.20f, 0.23f, 0.28f, 1.00f);
+        c[ImGuiCol_ButtonHovered]        = ImVec4(0.27f, 0.44f, 0.68f, 1.00f);
+        c[ImGuiCol_ButtonActive]         = ImVec4(0.22f, 0.38f, 0.60f, 1.00f);
+        c[ImGuiCol_Tab]                  = ImVec4(0.12f, 0.13f, 0.16f, 1.00f);
+        c[ImGuiCol_TabHovered]           = ImVec4(0.25f, 0.44f, 0.70f, 0.85f);
+        c[ImGuiCol_TabSelected]          = ImVec4(0.20f, 0.37f, 0.60f, 1.00f);
+        c[ImGuiCol_TabDimmed]            = ImVec4(0.10f, 0.11f, 0.13f, 1.00f);
+        c[ImGuiCol_TabDimmedSelected]    = ImVec4(0.15f, 0.22f, 0.32f, 1.00f);
+        c[ImGuiCol_SliderGrab]           = ImVec4(0.32f, 0.56f, 0.86f, 1.00f);
+        c[ImGuiCol_SliderGrabActive]     = ImVec4(0.42f, 0.66f, 0.96f, 1.00f);
+        c[ImGuiCol_CheckMark]            = ImVec4(0.42f, 0.68f, 0.98f, 1.00f);
+    }
 
     // 日本語フォント読込（ツールチップ等の文字化け防止）
     const char* fontPaths[] = {
@@ -388,7 +431,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     ImGui_ImplWin32_Init(hwnd);
     ImGui_ImplDX11_Init(g_dx11.device.Get(), g_dx11.context.Get());
 
-    ShowWindow(hwnd, nCmdShow);
+    ShowWindow(hwnd, SW_SHOWMAXIMIZED);
 
     AssetDatabase assetDb;
     assetDb.Initialize(g_dx11.device.Get(), g_dx11.context.Get(), "assets");
@@ -513,6 +556,155 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         ImGui_ImplWin32_NewFrame();
         ImGui::NewFrame();
         ImGuizmo::BeginFrame();
+
+        // 上部ツールバー & DockSpace（中央透過 + ウィンドウサイズ可変追従）
+        static bool s_resetDockLayout = !std::filesystem::exists("imgui_layout_v2.ini");
+        if (ImGui::BeginMainMenuBar()) {
+            const char* viewItems[] = { "Final", "Albedo", "Normal", "Roughness", "Metallic", "Depth", "ShadowMap", "SSAO" };
+            int viewIdx = static_cast<int>(g_renderCtx.debugView);
+            ImGui::TextDisabled("View");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(120.0f);
+            if (ImGui::Combo("##TopViewMode", &viewIdx, viewItems, IM_ARRAYSIZE(viewItems))) {
+                g_renderCtx.debugView = static_cast<DebugViewMode>(viewIdx);
+            }
+            ImGui::Separator();
+
+            if (ImGui::BeginMenu("Panels")) {
+                ImGui::MenuItem("Scene Hierarchy", nullptr, &editorState.showHierarchy);
+                ImGui::MenuItem("Inspector", nullptr, &editorState.showInspector);
+                ImGui::MenuItem("Project", nullptr, &editorState.showProject);
+                ImGui::MenuItem("Buffer Preview", nullptr, &editorState.showBufferPreview);
+                ImGui::MenuItem("Light Gizmos", nullptr, &editorState.showLightGizmos);
+                ImGui::EndMenu();
+            }
+            if (ImGui::SmallButton("Reset Layout")) {
+                s_resetDockLayout = true;
+            }
+
+            char perfBuf[160]{};
+            snprintf(perfBuf, sizeof(perfBuf), "%.1f FPS (%.2f ms) | %s",
+                io.Framerate,
+                1000.0f / (io.Framerate > 0.0f ? io.Framerate : 1.0f),
+                editorState.adapterName.c_str());
+            const float textW = ImGui::CalcTextSize(perfBuf).x;
+            const float avail = ImGui::GetContentRegionAvail().x;
+            if (avail > textW + 12.0f) {
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + avail - textW - 4.0f);
+            }
+            ImGui::TextDisabled("%s", perfBuf);
+            ImGui::EndMainMenuBar();
+        }
+
+        {
+            ImGuiViewport* vp = ImGui::GetMainViewport();
+            const ImGuiID dockspaceId = ImGui::GetID("MainEditorDockSpace");
+            if (s_resetDockLayout) {
+                s_resetDockLayout = false;
+                ImGui::DockBuilderRemoveNode(dockspaceId);
+                ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace | ImGuiDockNodeFlags_PassthruCentralNode);
+                ImGui::DockBuilderSetNodeSize(dockspaceId, vp->WorkSize);
+
+                ImGuiID dockLeft = 0, dockRight = 0, dockCenter = dockspaceId;
+                ImGui::DockBuilderSplitNode(dockCenter, ImGuiDir_Left, 0.21f, &dockLeft, &dockCenter);
+                ImGui::DockBuilderSplitNode(dockCenter, ImGuiDir_Right, 0.33f, &dockRight, &dockCenter);
+
+                ImGuiID dockLeftTop = 0, dockLeftBottom = 0;
+                ImGui::DockBuilderSplitNode(dockLeft, ImGuiDir_Down, 0.40f, &dockLeftBottom, &dockLeftTop);
+
+                ImGui::DockBuilderDockWindow("Scene Hierarchy", dockLeftTop);
+                ImGui::DockBuilderDockWindow("Project", dockLeftBottom);
+                ImGui::DockBuilderDockWindow("Lighting Simulation", dockRight);
+                ImGui::DockBuilderDockWindow("Inspector", dockRight);
+                ImGui::DockBuilderDockWindow("Buffer Preview", dockRight);
+                ImGui::DockBuilderFinish(dockspaceId);
+            }
+            ImGui::DockSpaceOverViewport(dockspaceId, vp, ImGuiDockNodeFlags_PassthruCentralNode);
+
+            // 中央 3D ビューポート左上（ヒエラルキーのすぐ右隣）に Unity 風 Gizmo アイコンバーを表示
+            if (ImGuiDockNode* centralNode = ImGui::DockBuilderGetCentralNode(dockspaceId)) {
+                ImGui::SetNextWindowPos(ImVec2(centralNode->Pos.x + 10.0f, centralNode->Pos.y + 10.0f), ImGuiCond_Always);
+                ImGui::SetNextWindowBgAlpha(0.72f);
+                constexpr ImGuiWindowFlags kOverlayFlags =
+                    ImGuiWindowFlags_NoDecoration |
+                    ImGuiWindowFlags_AlwaysAutoResize |
+                    ImGuiWindowFlags_NoSavedSettings |
+                    ImGuiWindowFlags_NoFocusOnAppearing |
+                    ImGuiWindowFlags_NoNav |
+                    ImGuiWindowFlags_NoMove |
+                    ImGuiWindowFlags_NoDocking;
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(5.0f, 5.0f));
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 6.0f);
+                if (ImGui::Begin("##ViewportGizmoBar", nullptr, kOverlayFlags)) {
+                    auto drawGizmoIconBtn = [&](const char* id, int kind, bool active, const char* tip) -> bool {
+                        constexpr float kSz = 26.0f;
+                        const ImVec2 pos = ImGui::GetCursorScreenPos();
+                        const bool clicked = ImGui::InvisibleButton(id, ImVec2(kSz, kSz));
+                        const bool hovered = ImGui::IsItemHovered();
+                        ImDrawList* dl = ImGui::GetWindowDrawList();
+                        const ImU32 bgCol = active
+                            ? IM_COL32(55, 115, 190, 235)
+                            : (hovered ? IM_COL32(65, 72, 85, 210) : IM_COL32(36, 40, 48, 180));
+                        dl->AddRectFilled(pos, ImVec2(pos.x + kSz, pos.y + kSz), bgCol, 4.0f);
+
+                        const ImVec2 c(pos.x + kSz * 0.5f, pos.y + kSz * 0.5f);
+                        const ImU32 fg = active ? IM_COL32(255, 255, 255, 255) : IM_COL32(210, 216, 226, 240);
+                        if (kind == 0) {
+                            // Move (4方向十字矢印)
+                            dl->AddLine(ImVec2(c.x - 8, c.y), ImVec2(c.x + 8, c.y), fg, 1.6f);
+                            dl->AddLine(ImVec2(c.x, c.y - 8), ImVec2(c.x, c.y + 8), fg, 1.6f);
+                            dl->AddTriangleFilled(ImVec2(c.x, c.y - 10), ImVec2(c.x - 3, c.y - 6), ImVec2(c.x + 3, c.y - 6), fg);
+                            dl->AddTriangleFilled(ImVec2(c.x, c.y + 10), ImVec2(c.x - 3, c.y + 6), ImVec2(c.x + 3, c.y + 6), fg);
+                            dl->AddTriangleFilled(ImVec2(c.x - 10, c.y), ImVec2(c.x - 6, c.y - 3), ImVec2(c.x - 6, c.y + 3), fg);
+                            dl->AddTriangleFilled(ImVec2(c.x + 10, c.y), ImVec2(c.x + 6, c.y - 3), ImVec2(c.x + 6, c.y + 3), fg);
+                        } else if (kind == 1) {
+                            // Rotate (円弧 + 矢印)
+                            dl->AddCircle(c, 7.5f, fg, 20, 1.6f);
+                            dl->AddTriangleFilled(ImVec2(c.x + 7.5f, c.y - 4.0f), ImVec2(c.x + 4.0f, c.y), ImVec2(c.x + 10.5f, c.y), fg);
+                        } else if (kind == 2) {
+                            // Scale (枠 + 対角拡大矢印)
+                            dl->AddRect(ImVec2(c.x - 7, c.y - 7), ImVec2(c.x + 7, c.y + 7), fg, 1.0f, 0, 1.5f);
+                            dl->AddRectFilled(ImVec2(c.x - 5, c.y + 1), ImVec2(c.x - 1, c.y + 5), fg);
+                            dl->AddLine(ImVec2(c.x - 1, c.y + 1), ImVec2(c.x + 5, c.y - 5), fg, 1.5f);
+                            dl->AddTriangleFilled(ImVec2(c.x + 6, c.y - 6), ImVec2(c.x + 2, c.y - 5), ImVec2(c.x + 5, c.y - 2), fg);
+                        } else if (kind == 3) {
+                            // Local (立方体) / World (地球儀)
+                            if (editorState.gizmoMode == ImGuizmo::LOCAL) {
+                                dl->AddRect(ImVec2(c.x - 6, c.y - 4), ImVec2(c.x + 4, c.y + 6), fg, 0.0f, 0, 1.4f);
+                                dl->AddRect(ImVec2(c.x - 2, c.y - 7), ImVec2(c.x + 7, c.y + 2), fg, 0.0f, 0, 1.4f);
+                            } else {
+                                dl->AddCircle(c, 7.5f, fg, 16, 1.4f);
+                                dl->AddLine(ImVec2(c.x - 7.5f, c.y), ImVec2(c.x + 7.5f, c.y), fg, 1.2f);
+                                dl->AddLine(ImVec2(c.x, c.y - 7.5f), ImVec2(c.x, c.y + 7.5f), fg, 1.2f);
+                            }
+                        }
+                        if (hovered) {
+                            ImGui::SetTooltip("%s", tip);
+                        }
+                        return clicked;
+                    };
+
+                    if (drawGizmoIconBtn("##GizmoMove", 0, editorState.gizmoOp == ImGuizmo::TRANSLATE, "Move [1]")) {
+                        editorState.gizmoOp = ImGuizmo::TRANSLATE;
+                    }
+                    ImGui::SameLine(0.0f, 4.0f);
+                    if (drawGizmoIconBtn("##GizmoRot", 1, editorState.gizmoOp == ImGuizmo::ROTATE, "Rotate [2]")) {
+                        editorState.gizmoOp = ImGuizmo::ROTATE;
+                    }
+                    ImGui::SameLine(0.0f, 4.0f);
+                    if (drawGizmoIconBtn("##GizmoScl", 2, editorState.gizmoOp == ImGuizmo::SCALE, "Scale [3]")) {
+                        editorState.gizmoOp = ImGuizmo::SCALE;
+                    }
+                    ImGui::SameLine(0.0f, 8.0f);
+                    const bool isLocal = (editorState.gizmoMode == ImGuizmo::LOCAL);
+                    if (drawGizmoIconBtn("##GizmoSpace", 3, false, isLocal ? "Space: Local (Click to World)" : "Space: World (Click to Local)")) {
+                        editorState.gizmoMode = isLocal ? ImGuizmo::WORLD : ImGuizmo::LOCAL;
+                    }
+                }
+                ImGui::End();
+                ImGui::PopStyleVar(2);
+            }
+        }
 
         // カメラ操作（Gizmo 操作中・ホバー中はカメラをロック）
         const float cosPitch = std::cos(editorState.cameraPitch);

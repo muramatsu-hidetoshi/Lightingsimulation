@@ -11,6 +11,10 @@ enum class LightType : uint32_t {
     Tube        = 4,
     Hemisphere  = 5,
     Projector   = 6,
+    AreaDisk    = 7,
+    AreaSphere  = 8,
+    AreaRing    = 9,
+    IES         = 10,
 };
 
 /// GPU の StructuredBuffer<LightData> と 1:1 対応する統一ライト構造体 (112 bytes)。

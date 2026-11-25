@@ -464,7 +464,8 @@ void Scene::SyncLightsToContext(RenderContext& ctx) const {
         ld.secondaryColor = lc->secondaryColor;
 
         ld.cookieIndex = -1;
-        if (lc->type == LightType::Projector) {
+        if (lc->type == LightType::Projector || lc->type == LightType::IES ||
+            lc->type == LightType::AreaRect  || lc->type == LightType::AreaDisk) {
             if (lc->cookieMode == 0 && lc->cookieSrv) {
                 if (ctx.cookieSrvs.size() < RenderContext::kMaxCookieTextures) {
                     ld.cookieIndex = static_cast<int32_t>(ctx.cookieSrvs.size());
@@ -472,8 +473,10 @@ void Scene::SyncLightsToContext(RenderContext& ctx) const {
                 } else {
                     ld.cookieIndex = -2;
                 }
-            } else {
-                ld.cookieIndex = (lc->cookieMode <= -2 && lc->cookieMode >= -4) ? lc->cookieMode : -2;
+            } else if (lc->cookieMode <= -2 && lc->cookieMode >= -4) {
+                ld.cookieIndex = lc->cookieMode;
+            } else if (lc->type == LightType::Projector || lc->type == LightType::IES) {
+                ld.cookieIndex = -2;
             }
         }
 

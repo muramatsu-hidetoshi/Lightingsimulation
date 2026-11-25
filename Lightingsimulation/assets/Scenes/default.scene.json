@@ -1,13 +1,13 @@
 {
   "editor": {
     "cameraDistance": 16.0,
-    "cameraPitch": 0.12399917840957642,
+    "cameraPitch": 0.1399991363286972,
     "cameraTarget": [
       -5.808737277984619,
       -0.7088872194290161,
       10.75840950012207
     ],
-    "cameraYaw": -5.949962139129639,
+    "cameraYaw": -5.821958541870117,
     "floorId": 1,
     "lightPitch": 0.699999988079071,
     "lightYaw": -0.6000000238418579,
@@ -92,7 +92,7 @@
       "transform": {
         "position": [
           0.0,
-          1.663431167602539,
+          0.6574677228927612,
           0.0
         ],
         "rotationEulerDeg": [
@@ -370,7 +370,7 @@
       "animator": {
         "bindPose": false,
         "clipIndex": 0,
-        "currentTime": 7.013367176055908,
+        "currentTime": 6.359834671020508,
         "extraAnimGuids": [],
         "loop": true,
         "modelGuid": "fb90fe2d-5b68-4bdd-b98c-13f3ccfb6f93",
@@ -2506,6 +2506,9 @@
     "shadowEnabled": true,
     "shadowNormalBias": 0.019999999552965164,
     "shadowPcf": true,
+    "smaaEnabled": true,
+    "smaaMaxSearchSteps": 16,
+    "smaaThreshold": 0.07999999821186066,
     "ssaoBias": 0.02500000037252903,
     "ssaoEnabled": true,
     "ssaoPower": 1.5,

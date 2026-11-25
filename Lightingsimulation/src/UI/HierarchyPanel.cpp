@@ -97,17 +97,27 @@ void HierarchyPanel::Draw(Scene& scene, EditorState& state) {
                     lc.areaSize = { 2.5f, 0.15f };
                 } else if (type == LightType::AreaRect) {
                     lc.areaSize = { 2.0f, 1.5f };
+                } else if (type == LightType::AreaDisk) {
+                    lc.areaSize = { 1.0f, 1.0f };
+                } else if (type == LightType::AreaSphere) {
+                    lc.areaSize = { 0.45f, 0.45f };
+                } else if (type == LightType::AreaRing) {
+                    lc.areaSize = { 1.2f, 0.65f };
                 }
                 scene.AddLight(lid, lc);
                 state.selectedEntity = lid;
             }
         };
-        spawnLight("Point Light",      LightType::Point,      { 1.5f, 1.5f, -1.5f },  { 0.0f, 0.0f, 0.0f },    { 1.0f, 0.9f, 0.7f }, 5.0f);
-        spawnLight("Spot Light",       LightType::Spot,       { -2.0f, 2.5f, 1.5f },  { 35.0f, 135.0f, 0.0f }, { 0.8f, 0.9f, 1.0f }, 8.0f);
-        spawnLight("Area Light (Rect)",LightType::AreaRect,   { 0.0f, 2.2f, -2.0f },  { 25.0f, 0.0f, 0.0f },   { 1.0f, 0.96f, 0.9f }, 6.0f);
-        spawnLight("Tube Light",       LightType::Tube,       { 0.0f, 2.0f, -1.2f },  { 0.0f, 0.0f, 0.0f },    { 0.4f, 0.95f, 1.0f }, 6.0f);
-        spawnLight("Hemisphere Light", LightType::Hemisphere, { 0.0f, 3.0f, 0.0f },   { 0.0f, 0.0f, 0.0f },    { 0.45f, 0.7f, 1.0f }, 0.8f);
-        spawnLight("Projector Light",  LightType::Projector,  { -1.8f, 2.8f, -1.8f }, { 40.0f, 45.0f, 0.0f },  { 1.0f, 0.95f, 0.85f }, 12.0f);
+        spawnLight("Point Light",       LightType::Point,      { 1.5f, 1.5f, -1.5f },  { 0.0f, 0.0f, 0.0f },    { 1.0f, 0.9f, 0.7f }, 5.0f);
+        spawnLight("Spot Light",        LightType::Spot,       { -2.0f, 2.5f, 1.5f },  { 35.0f, 135.0f, 0.0f }, { 0.8f, 0.9f, 1.0f }, 8.0f);
+        spawnLight("Area Light (Rect)", LightType::AreaRect,   { 0.0f, 2.2f, -2.0f },  { 25.0f, 0.0f, 0.0f },   { 1.0f, 0.96f, 0.9f }, 6.0f);
+        spawnLight("Area Light (Disk)", LightType::AreaDisk,   { 0.0f, 2.2f, -2.0f },  { 25.0f, 0.0f, 0.0f },   { 1.0f, 0.96f, 0.9f }, 6.0f);
+        spawnLight("Sphere Area Light", LightType::AreaSphere, { 1.5f, 1.6f, -1.5f },  { 0.0f, 0.0f, 0.0f },    { 1.0f, 0.88f, 0.72f }, 6.0f);
+        spawnLight("Ring Light",        LightType::AreaRing,   { 0.0f, 1.5f, -2.2f },  { 10.0f, 0.0f, 0.0f },   { 1.0f, 0.98f, 0.95f }, 8.0f);
+        spawnLight("Tube Light",        LightType::Tube,       { 0.0f, 2.0f, -1.2f },  { 0.0f, 0.0f, 0.0f },    { 0.4f, 0.95f, 1.0f }, 6.0f);
+        spawnLight("Hemisphere Light",  LightType::Hemisphere, { 0.0f, 3.0f, 0.0f },   { 0.0f, 0.0f, 0.0f },    { 0.45f, 0.7f, 1.0f }, 0.8f);
+        spawnLight("Projector Light",   LightType::Projector,  { -1.8f, 2.8f, -1.8f }, { 40.0f, 45.0f, 0.0f },  { 1.0f, 0.95f, 0.85f }, 12.0f);
+        spawnLight("IES Light",         LightType::IES,        { 0.0f, 3.0f, 0.0f },   { 90.0f, 0.0f, 0.0f },   { 1.0f, 0.92f, 0.80f }, 12.0f);
         ImGui::EndPopup();
     }
 

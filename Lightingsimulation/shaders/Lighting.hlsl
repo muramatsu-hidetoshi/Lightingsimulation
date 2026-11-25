@@ -184,6 +184,30 @@ float3 EvaluateCookie(int cookieIdx, float2 uv) {
     return float3(1.0, 1.0, 1.0);
 }
 
+float EvaluateIESProfile(int profileIdx, float theta, float phi) {
+    float t = saturate(theta / (PI * 0.55));
+    if (profileIdx >= 0) {
+        return gCookie0.SampleLevel(gLinearClamp, float2(t, 0.5), 0).r;
+    }
+    if (profileIdx == -3) {
+        // Batwing 街灯: 斜め 40 度付近にピーク
+        float lobe1 = exp(-pow((t - 0.55) * 4.5, 2.0));
+        float center = 0.25 * exp(-t * t * 6.0);
+        return saturate((lobe1 + center) * (1.0 - smoothstep(0.85, 1.0, t)));
+    }
+    if (profileIdx == -4) {
+        // Starburst / Clover: 6 枚花びら光条
+        float petals = 0.6 + 0.4 * cos(phi * 6.0);
+        float beam   = exp(-t * t * 3.5) + 0.45 * exp(-pow((t - 0.55) * 6.0, 2.0));
+        return saturate(beam * petals * (1.0 - smoothstep(0.85, 1.0, t)));
+    }
+    // -2 (デフォルト): Three-Lobe Downlight (中心ビーム + 二重輪)
+    float core  = exp(-t * t * 14.0);
+    float ring1 = 0.55 * exp(-pow((t - 0.42) * 9.0, 2.0));
+    float ring2 = 0.35 * exp(-pow((t - 0.72) * 10.0, 2.0));
+    return saturate((core + ring1 + ring2) * (1.0 - smoothstep(0.88, 1.0, t)));
+}
+
 float ComputeShadowFactor(float3 worldPos, float3 N) {
     if (gShadowEnabled == 0) {
         return 1.0;
@@ -325,6 +349,7 @@ float4 PSMain(VSOutput input) : SV_Target0 {
         float  attenuation   = 1.0;
         float  specRoughness = roughness;
         float3 cookieTint    = float3(1.0, 1.0, 1.0);
+        float3 diffCookie    = float3(1.0, 1.0, 1.0);
 
         if (light.type == 0u) {
             L      = normalize(-light.direction);
@@ -372,6 +397,134 @@ float4 PSMain(VSOutput input) : SV_Target0 {
             L_spec = normalize(specPt - worldPos);
             float areaSize = max(light.sizeX, light.sizeY);
             specRoughness = saturate(roughness + areaSize * 0.18 / max(dist, 0.4));
+
+            if (light.cookieIndex != -1) {
+                float3 dSpec = specPt - light.position;
+                float2 specUv = float2(dot(dSpec, lRight) / (2.0 * halfW) + 0.5, 0.5 - dot(dSpec, lUp) / (2.0 * halfH));
+                float2 diffUv = float2(projR / (2.0 * halfW) + 0.5, 0.5 - projU / (2.0 * halfH));
+                cookieTint = EvaluateCookie(light.cookieIndex, saturate(specUv));
+                diffCookie = lerp(EvaluateCookie(light.cookieIndex, saturate(diffUv)),
+                                  EvaluateCookie(light.cookieIndex, float2(0.5, 0.5)), 0.45);
+            }
+        } else if (light.type == 7u) {
+            // 7: AreaDisk (円盤面光源・代表点法)
+            float3 lDir   = normalize(light.direction);
+            float3 lRight = normalize(light.right);
+            float3 lUp    = normalize(light.up);
+            float3 toCenter = light.position - worldPos;
+            if (dot(-toCenter, lDir) <= 0.0) {
+                continue;
+            }
+            float rad = max(light.sizeX, 0.05);
+            float2 pProj = float2(dot(-toCenter, lRight), dot(-toCenter, lUp));
+            float  pLen  = length(pProj);
+            float2 pClamp = pProj * min(1.0, rad / max(pLen, 1e-5));
+            float3 closestPt = light.position + lRight * pClamp.x + lUp * pClamp.y;
+            float3 toClosest = closestPt - worldPos;
+            float  distSq    = dot(toClosest, toClosest);
+            float  dist      = sqrt(max(distSq, 1e-6));
+            L = toClosest / dist;
+
+            float ratio  = saturate(dist / max(light.range, 0.01));
+            float window = pow(saturate(1.0 - pow(ratio, 4.0)), 2.0);
+            attenuation = (window / (distSq + 1.0)) * saturate(dot(-L, lDir) * 1.5);
+
+            float  denom  = dot(R, lDir);
+            float3 specPt = closestPt;
+            float2 sp2d   = pClamp;
+            if (abs(denom) > 1e-4) {
+                float tPlane = dot(light.position - worldPos, lDir) / denom;
+                if (tPlane > 0.0) {
+                    float3 dHit = (worldPos + R * tPlane) - light.position;
+                    float2 h2d  = float2(dot(dHit, lRight), dot(dHit, lUp));
+                    float  hLen = length(h2d);
+                    sp2d = h2d * min(1.0, rad / max(hLen, 1e-5));
+                    specPt = light.position + lRight * sp2d.x + lUp * sp2d.y;
+                }
+            }
+            L_spec = normalize(specPt - worldPos);
+            specRoughness = saturate(roughness + rad * 0.35 / max(dist, 0.4));
+
+            if (light.cookieIndex != -1) {
+                float2 specUv = sp2d / (2.0 * rad) + 0.5;
+                float2 diffUv = pClamp / (2.0 * rad) + 0.5;
+                cookieTint = EvaluateCookie(light.cookieIndex, saturate(specUv));
+                diffCookie = lerp(EvaluateCookie(light.cookieIndex, saturate(diffUv)),
+                                  EvaluateCookie(light.cookieIndex, float2(0.5, 0.5)), 0.45);
+            }
+        } else if (light.type == 8u) {
+            // 8: AreaSphere (球面光源・代表点法)
+            float  rad      = max(light.sizeX, 0.05);
+            float3 toLight  = light.position - worldPos;
+            float  distSq   = dot(toLight, toLight);
+            float  dist     = sqrt(max(distSq, 1e-6));
+            L = toLight / dist;
+
+            float ratio  = saturate(dist / max(light.range, 0.01));
+            float window = pow(saturate(1.0 - pow(ratio, 4.0)), 2.0);
+            attenuation  = window / (distSq + 1.0);
+
+            float3 centerToRay = dot(toLight, R) * R - toLight;
+            float  cLen        = length(centerToRay);
+            float3 closestPt   = light.position + centerToRay * min(1.0, rad / max(cLen, 1e-5));
+            L_spec        = normalize(closestPt - worldPos);
+            specRoughness = saturate(roughness + rad * 0.5 / max(dist, 0.25));
+        } else if (light.type == 9u) {
+            // 9: AreaRing (リングライト / 天使の輪・ドーナツクランプ)
+            float3 lDir   = normalize(light.direction);
+            float3 lRight = normalize(light.right);
+            float3 lUp    = normalize(light.up);
+            float3 toCenter = light.position - worldPos;
+            if (dot(-toCenter, lDir) <= 0.0) {
+                continue;
+            }
+            float outerR = max(light.sizeX, 0.10);
+            float innerR = clamp(light.sizeY, 0.02, outerR - 0.02);
+
+            float2 pProj = float2(dot(-toCenter, lRight), dot(-toCenter, lUp));
+            float  pLen  = length(pProj);
+            float2 pDir  = (pLen > 1e-5) ? (pProj / pLen) : float2(1.0, 0.0);
+            float2 pClamp = pDir * clamp(pLen, innerR, outerR);
+            float3 closestPt = light.position + lRight * pClamp.x + lUp * pClamp.y;
+            float3 toClosest = closestPt - worldPos;
+            float  distSq    = dot(toClosest, toClosest);
+            float  dist      = sqrt(max(distSq, 1e-6));
+            L = toClosest / dist;
+
+            float ratio  = saturate(dist / max(light.range, 0.01));
+            float window = pow(saturate(1.0 - pow(ratio, 4.0)), 2.0);
+            attenuation  = (window / (distSq + 1.0)) * saturate(dot(-L, lDir) * 1.5);
+
+            float  denom  = dot(R, lDir);
+            float3 specPt = closestPt;
+            if (abs(denom) > 1e-4) {
+                float tPlane = dot(light.position - worldPos, lDir) / denom;
+                if (tPlane > 0.0) {
+                    float3 dHit = (worldPos + R * tPlane) - light.position;
+                    float2 h2d  = float2(dot(dHit, lRight), dot(dHit, lUp));
+                    float  hLen = length(h2d);
+                    float2 hDir = (hLen > 1e-5) ? (h2d / hLen) : float2(1.0, 0.0);
+                    float2 sp2d = hDir * clamp(hLen, innerR, outerR);
+                    specPt = light.position + lRight * sp2d.x + lUp * sp2d.y;
+                }
+            }
+            L_spec = normalize(specPt - worldPos);
+            specRoughness = saturate(roughness + (outerR - innerR) * 0.25 / max(dist, 0.3));
+        } else if (light.type == 10u) {
+            // 10: IES Light (実在照明プロファイル配光)
+            float3 toLight = light.position - worldPos;
+            float  distSq  = dot(toLight, toLight);
+            float  dist    = sqrt(max(distSq, 1e-6));
+            L      = toLight / dist;
+            L_spec = L;
+
+            float ratio  = saturate(dist / max(light.range, 0.01));
+            float window = pow(saturate(1.0 - pow(ratio, 4.0)), 2.0);
+            float3 lDir  = normalize(light.direction);
+            float  cosA  = clamp(dot(-L, lDir), -1.0, 1.0);
+            float  theta = acos(cosA);
+            float  phi   = atan2(dot(-L, normalize(light.up)), dot(-L, normalize(light.right)));
+            attenuation  = (window / (distSq + 1.0)) * EvaluateIESProfile(light.cookieIndex, theta, phi);
         } else if (light.type == 4u) {
             // 4: Tube Light (線光源・代表点法)
             float3 axis  = normalize(light.right);
@@ -494,8 +647,8 @@ float4 PSMain(VSOutput input) : SV_Target0 {
             diffWeight = float3(saturate(q), saturate(q), saturate(q));
         }
 
-        float3 lightRadiance = light.color * cookieTint * light.intensity * attenuation;
-        directTotal += (diffuse * diffWeight + sssContrib + specular * (NdotL * shadow)) * lightRadiance;
+        float3 lightRadiance = light.color * light.intensity * attenuation;
+        directTotal += ((diffuse * diffWeight + sssContrib) * diffCookie + specular * cookieTint * (NdotL * shadow)) * lightRadiance;
     }
 
     // Split-Sum IBL

@@ -120,10 +120,10 @@ float4 PSRayMarch(VSOutput input) : SV_Target0 {
         float  sunShadow = SampleSunShadow(pos);
         float3 stepLight = gSunColor * (sunShadow * sunPhase) + gFogColor * 0.15;
 
-        // 2. シーン内の Point / Spot / Projector ライトによる霧散乱
+        // 2. シーン内の Point / Spot / Projector / Sphere / IES ライトによる霧散乱
         for (uint li = 0u; li < pointSpotCount; ++li) {
             LightData l = gLights[li];
-            if (l.type != 1u && l.type != 2u && l.type != 6u) {
+            if (l.type != 1u && l.type != 2u && l.type != 6u && l.type != 8u && l.type != 10u) {
                 continue;
             }
             float3 toLight = l.position - pos;

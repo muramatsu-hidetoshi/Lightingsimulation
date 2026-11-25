@@ -193,6 +193,34 @@ bool LightGizmoOverlay::Draw(
             DrawLine3D(dl, pos, pos + forward * 0.8f, viewProj, w, h, wireCol, thick);
             break;
         }
+        case LightType::AreaDisk: {
+            const float r = (std::max)(lc->areaSize.x, 0.05f);
+            DrawCircle3D(dl, pos, right, up, r, 24, viewProj, w, h, wireCol, thick);
+            DrawLine3D(dl, pos, pos + forward * 0.8f, viewProj, w, h, wireCol, thick);
+            break;
+        }
+        case LightType::AreaSphere: {
+            const float r = (std::max)(lc->areaSize.x, 0.05f);
+            DrawCircle3D(dl, pos, XMVectorSet(1, 0, 0, 0), XMVectorSet(0, 1, 0, 0), r, 20, viewProj, w, h, wireCol, thick);
+            DrawCircle3D(dl, pos, XMVectorSet(1, 0, 0, 0), XMVectorSet(0, 0, 1, 0), r, 20, viewProj, w, h, wireCol, thick);
+            DrawCircle3D(dl, pos, XMVectorSet(0, 1, 0, 0), XMVectorSet(0, 0, 1, 0), r, 20, viewProj, w, h, wireCol, thick);
+            break;
+        }
+        case LightType::AreaRing: {
+            const float outerR = (std::max)(lc->areaSize.x, 0.10f);
+            const float innerR = std::clamp(lc->areaSize.y, 0.02f, outerR - 0.02f);
+            DrawCircle3D(dl, pos, right, up, outerR, 28, viewProj, w, h, wireCol, thick);
+            DrawCircle3D(dl, pos, right, up, innerR, 22, viewProj, w, h, wireCol, thick);
+            DrawLine3D(dl, pos, pos + forward * 0.8f, viewProj, w, h, wireCol, thick);
+            break;
+        }
+        case LightType::IES: {
+            const float len = (std::min)(lc->range * 0.3f, 2.5f);
+            DrawLine3D(dl, pos, pos + forward * len, viewProj, w, h, wireCol, thick);
+            DrawCircle3D(dl, pos + forward * (len * 0.5f), right, up, len * 0.35f, 16, viewProj, w, h, wireCol, thick);
+            DrawCircle3D(dl, pos + forward * len, right, up, len * 0.65f, 20, viewProj, w, h, wireCol, thick);
+            break;
+        }
         case LightType::Tube: {
             const float hl = lc->areaSize.x * 0.5f;
             const float r  = (std::max)(lc->areaSize.y, 0.05f);
