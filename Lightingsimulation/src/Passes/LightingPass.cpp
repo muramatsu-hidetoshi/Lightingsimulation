@@ -149,7 +149,9 @@ void LightingPass::Execute(RenderContext& ctx) {
 
     LightingCB cb{};
     cb.invViewProj      = ctx.invViewProj;
-    cb.lightViewProj    = ctx.lightViewProj;
+    for (size_t i = 0; i < RenderContext::kMaxShadowMaps; ++i) {
+        cb.shadowViewProjs[i] = ctx.shadowViewProjs[i];
+    }
     cb.cameraPos        = ctx.cameraPos;
     cb.lightCount       = lightCount;
     cb.shadowBias       = ctx.shadowBias;

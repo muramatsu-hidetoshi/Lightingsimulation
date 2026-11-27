@@ -143,6 +143,9 @@ void VolumetricFogPass::Execute(RenderContext& ctx) {
         FogCB cb{};
         cb.invViewProj   = ctx.invViewProj;
         cb.lightViewProj = ctx.lightViewProj;
+        for (size_t i = 0; i < RenderContext::kMaxShadowMaps; ++i) {
+            cb.shadowViewProjs[i] = ctx.shadowViewProjs[i];
+        }
         cb.cameraPos     = ctx.cameraPos;
         cb.density       = ctx.fogDensity;
         cb.sunDir        = ctx.lightDir;
@@ -156,7 +159,8 @@ void VolumetricFogPass::Execute(RenderContext& ctx) {
         cb.steps         = ctx.fogSteps;
         cb.lightCount    = lightCount;
         cb.texelSize     = { 1.0f / static_cast<float>(texelW), 1.0f / static_cast<float>(texelH) };
-        cb.shadowEnabled = ctx.shadowEnabled ? 1 : 0;
+        cb.shadowEnabled  = ctx.shadowEnabled ? 1 : 0;
+        cb.sunShadowIndex = ctx.sunShadowIndex;
         Dx11Helpers::UpdateConstantBuffer(context, m_constantBuffer.Get(), cb);
 
         ID3D11ShaderResourceView* srvs[5] = {

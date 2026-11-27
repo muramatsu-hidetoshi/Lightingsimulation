@@ -100,7 +100,7 @@
         "outerDeg": 24.0,
         "range": 12.0,
         "secondaryColor": [0.1, 0.1, 0.1],
-        "shadowIndex": -1,
+        "shadowIndex": 0,
         "type": 2
       },
       "transform": {

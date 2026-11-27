@@ -1,0 +1,237 @@
+{
+  "editor": {
+    "cameraDistance": 8.5,
+    "cameraPitch": 0.22,
+    "cameraTarget": [0.0, 1.3, 0.0],
+    "cameraYaw": -0.35,
+    "floorId": 1,
+    "lightPitch": 0.5,
+    "lightYaw": 0.3,
+    "mainObjId": 5,
+    "sunId": 0
+  },
+  "entities": [
+    {
+      "hierarchy": { "active": true, "name": "Floor", "parent": 0 },
+      "id": 1,
+      "meshRenderer": {
+        "albedo": [0.30, 0.31, 0.35],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 0,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 2,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.5,
+        "useChecker": true,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [0.0, 0.0, 0.0],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "GatePillarLeft", "parent": 0 },
+      "id": 2,
+      "meshRenderer": {
+        "albedo": [0.22, 0.23, 0.26],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 0,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 4,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.8,
+        "useChecker": false,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [-2.2, 2.0, -1.3],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [0.45, 4.0, 0.45]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "GatePillarCenter", "parent": 0 },
+      "id": 3,
+      "meshRenderer": {
+        "albedo": [0.22, 0.23, 0.26],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 0,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 4,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.8,
+        "useChecker": false,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [-2.2, 2.0, 0.0],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [0.45, 4.0, 0.45]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "GatePillarRight", "parent": 0 },
+      "id": 4,
+      "meshRenderer": {
+        "albedo": [0.22, 0.23, 0.26],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 0,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 4,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.8,
+        "useChecker": false,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [-2.2, 2.0, 1.3],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [0.45, 4.0, 0.45]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "CenterSphere", "parent": 0 },
+      "id": 5,
+      "meshRenderer": {
+        "albedo": [0.85, 0.82, 0.78],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 1,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 1,
+        "metallic": 0.4,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 1,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.25,
+        "useChecker": false,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [0.8, 1.1, 0.0],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [1.2, 1.2, 1.2]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "WarmSpotLight", "parent": 0 },
+      "id": 6,
+      "light": {
+        "areaSize": [2.0, 1.2],
+        "color": [1.0, 0.65, 0.25],
+        "cookieMode": -1,
+        "cookieTexGuid": "",
+        "innerDeg": 18.0,
+        "intensity": 55.0,
+        "lightingMask": 255,
+        "outerDeg": 35.0,
+        "range": 18.0,
+        "secondaryColor": [0.1, 0.1, 0.1],
+        "shadowIndex": 0,
+        "type": 2
+      },
+      "transform": {
+        "position": [-5.5, 2.6, 0.0],
+        "rotationEulerDeg": [18.0, 90.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "CoolSpotLight", "parent": 0 },
+      "id": 7,
+      "light": {
+        "areaSize": [2.0, 1.2],
+        "color": [0.25, 0.65, 1.0],
+        "cookieMode": -1,
+        "cookieTexGuid": "",
+        "innerDeg": 15.0,
+        "intensity": 45.0,
+        "lightingMask": 255,
+        "outerDeg": 30.0,
+        "range": 18.0,
+        "secondaryColor": [0.1, 0.1, 0.1],
+        "shadowIndex": 0,
+        "type": 2
+      },
+      "transform": {
+        "position": [0.8, 3.8, 5.5],
+        "rotationEulerDeg": [30.0, 180.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      }
+    }
+  ],
+  "nextEntityId": 8,
+  "renderSettings": {
+    "bloomEnabled": true,
+    "bloomIntensity": 0.65,
+    "bloomThreshold": 0.95,
+    "chromaticAberration": 0.001,
+    "debugView": 0,
+    "diffusionIntensity": 0.15,
+    "drawSkybox": false,
+    "edgeRimEnabled": false,
+    "exposure": 1.1,
+    "fogAnisotropy": 0.78,
+    "fogBaseHeight": 0.0,
+    "fogColor": [0.10, 0.13, 0.20],
+    "fogDensity": 0.09,
+    "fogEnabled": true,
+    "fogHeightFalloff": 0.08,
+    "fogMaxDistance": 30.0,
+    "fogScattering": 2.2,
+    "fogSteps": 48,
+    "gradeContrast": 1.05,
+    "gradeSaturation": 1.05,
+    "gradeTint": [1.0, 1.0, 1.0],
+    "hdrEnvPath": "",
+    "iblIntensity": 0.15,
+    "iblRotation": 0.0,
+    "outlineEnabled": false,
+    "rimEnabled": false,
+    "shadowBias": 0.0008,
+    "shadowEnabled": true,
+    "shadowNormalBias": 0.02,
+    "shadowPcf": true,
+    "ssaoBias": 0.025,
+    "ssaoEnabled": true,
+    "ssaoPower": 1.5,
+    "ssaoRadius": 0.5,
+    "ssrEnabled": true,
+    "ssrIntensity": 0.6,
+    "ssrMaxDistance": 8.0,
+    "ssrMaxRoughness": 0.65,
+    "ssrStepSize": 0.15,
+    "ssrThickness": 0.3,
+    "toonBlend": 0.0,
+    "vignetteIntensity": 0.25
+  },
+  "version": 1
+}

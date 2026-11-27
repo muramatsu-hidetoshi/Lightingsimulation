@@ -534,7 +534,7 @@ void ControlPanel::Draw(
             { "Albedo (RT0)",   ctx.rt0AlbedoMetallic.GetSrv(),  DebugViewMode::Albedo,    { 176.0f, 99.0f } },
             { "Normal (RT1)",   ctx.rt1NormalRoughness.GetSrv(), DebugViewMode::Normal,    { 176.0f, 99.0f } },
             { "Depth",          ctx.depth.GetSrv(),              DebugViewMode::Depth,     { 176.0f, 99.0f } },
-            { "Shadow Map",     ctx.shadowMap.GetSrv(),          DebugViewMode::ShadowMap, { 128.0f, 128.0f } },
+            { "Shadow Map",     ctx.shadowMap.GetPreviewSrv(),   DebugViewMode::ShadowMap, { 128.0f, 128.0f } },
             { "SSAO",           ctx.ssaoBlurred.GetSrv(),        DebugViewMode::SSAO,      { 176.0f, 99.0f } },
             { "HDR Buffer",     ctx.GetCurrentHDR().GetSrv(),    DebugViewMode::Final,     { 176.0f, 99.0f } },
             { "Bloom (1/4)",    ctx.bloomQuarterA.GetSrv(),      DebugViewMode::Final,     { 176.0f, 99.0f } },

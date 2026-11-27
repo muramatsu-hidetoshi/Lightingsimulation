@@ -5,6 +5,7 @@
 #include <wrl/client.h>
 #include <array>
 #include "../Graphics/RenderPass.h"
+#include "../Graphics/RenderContext.h"
 #include "../Graphics/ShaderHotReload.h"
 #include "../Graphics/IBLResources.h"
 
@@ -29,7 +30,7 @@ public:
 private:
     struct alignas(16) LightingCB {
         DirectX::XMFLOAT4X4 invViewProj;
-        DirectX::XMFLOAT4X4 lightViewProj;
+        DirectX::XMFLOAT4X4 shadowViewProjs[RenderContext::kMaxShadowMaps];
         DirectX::XMFLOAT3   cameraPos;
         UINT                lightCount;
         float               shadowBias;

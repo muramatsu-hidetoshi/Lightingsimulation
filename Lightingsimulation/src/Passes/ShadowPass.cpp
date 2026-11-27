@@ -3,6 +3,7 @@
 #include "../Graphics/Dx11Helpers.h"
 #include "../Graphics/Mesh.h"
 #include "../Scene/Scene.h"
+#include <algorithm>
 #include <cmath>
 
 using namespace DirectX;
@@ -69,31 +70,15 @@ void ShadowPass::Execute(RenderContext& ctx) {
         return;
     }
 
-    ID3D11DeviceContext*    context = ctx.context;
-    ID3D11DepthStencilView* dsv     = ctx.shadowMap.GetDsv();
-    context->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH, 1.0f, 0);
-
+    ID3D11DeviceContext* context = ctx.context;
     if (!enabled) {
+        if (ID3D11DepthStencilView* dsv0 = ctx.shadowMap.GetSliceDsv(0)) {
+            context->ClearDepthStencilView(dsv0, D3D11_CLEAR_DEPTH, 1.0f, 0);
+        }
+        ctx.shadowMap.UpdatePreview(context);
         ctx.ClearBindings();
         return;
     }
-
-    const XMVECTOR lightDir = XMVector3Normalize(XMLoadFloat3(&ctx.lightDir));
-    const XMVECTOR lightPos = XMVectorScale(lightDir, -15.0f);
-    const XMVECTOR target   = XMVectorZero();
-
-    // ライト方向が真下に近い場合は Z 軸を Up に退避
-    XMVECTOR up = XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
-    if (std::abs(XMVectorGetY(lightDir)) > 0.99f) {
-        up = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
-    }
-
-    const XMMATRIX lightView = XMMatrixLookAtLH(lightPos, target, up);
-    const XMMATRIX lightProj = XMMatrixOrthographicLH(12.0f, 12.0f, 0.1f, 35.0f);
-    const XMMATRIX lightVp   = XMMatrixMultiply(lightView, lightProj);
-    XMStoreFloat4x4(&ctx.lightViewProj, lightVp);
-
-    context->OMSetRenderTargets(0, nullptr, dsv);
 
     D3D11_VIEWPORT vp{};
     vp.Width    = static_cast<float>(ctx.shadowMapSize);
@@ -114,57 +99,166 @@ void ShadowPass::Execute(RenderContext& ctx) {
     Dx11Helpers::UpdateConstantBuffer(context, m_boneCB.Get(), boneCb);
     bool lastWasSkinned = false;
 
-    auto drawCaster = [&](const Mesh* mesh, const XMMATRIX& world) {
-        if (!mesh) {
-            return;
+    auto renderSceneCasters = [&](const XMMATRIX& lightVp) {
+        auto drawCaster = [&](const Mesh* mesh, const XMMATRIX& world) {
+            if (!mesh) {
+                return;
+            }
+            ShadowCB cb{};
+            XMStoreFloat4x4(&cb.lightViewProj, lightVp);
+            XMStoreFloat4x4(&cb.world, world);
+            Dx11Helpers::UpdateConstantBuffer(context, m_constantBuffer.Get(), cb);
+            mesh->Draw(context);
+        };
+
+        if (ctx.scene) {
+            for (EntityId id : ctx.scene->GetEntities()) {
+                if (!ctx.scene->IsActiveInHierarchy(id)) {
+                    continue;
+                }
+                const auto* mr = ctx.scene->GetMeshRenderer(id);
+                const auto* tr = ctx.scene->GetTransform(id);
+                if (!mr || !tr || !mr->castShadow) {
+                    continue;
+                }
+
+                const XMFLOAT4X4* worldPtr = &tr->worldMatrix;
+                const AnimatorComponent* anim = nullptr;
+                if (mr->mesh && mr->mesh->IsSkinned() && mr->animatorEntity != kInvalidEntity) {
+                    anim = ctx.scene->GetAnimator(mr->animatorEntity);
+                    if (const auto* animTr = ctx.scene->GetTransform(mr->animatorEntity)) {
+                        worldPtr = &animTr->worldMatrix;
+                    }
+                }
+
+                if (anim && !anim->boneMatrices.empty()) {
+                    boneCb.hasSkinning = 1u;
+                    const size_t cnt = (std::min)(anim->boneMatrices.size(), static_cast<size_t>(256));
+                    for (size_t bi = 0; bi < cnt; ++bi) {
+                        boneCb.boneMatrices[bi] = anim->boneMatrices[bi];
+                    }
+                    Dx11Helpers::UpdateConstantBuffer(context, m_boneCB.Get(), boneCb);
+                    lastWasSkinned = true;
+                } else if (lastWasSkinned) {
+                    boneCb.hasSkinning = 0u;
+                    Dx11Helpers::UpdateConstantBuffer(context, m_boneCB.Get(), boneCb);
+                    lastWasSkinned = false;
+                }
+
+                drawCaster(mr->mesh, XMLoadFloat4x4(worldPtr));
+            }
+        } else {
+            drawCaster(ctx.sphereMesh, XMMatrixTranslation(0.0f, 0.6f, 0.0f));
+            drawCaster(ctx.planeMesh, XMMatrixIdentity());
         }
-        ShadowCB cb{};
-        XMStoreFloat4x4(&cb.lightViewProj, lightVp);
-        XMStoreFloat4x4(&cb.world, world);
-        Dx11Helpers::UpdateConstantBuffer(context, m_constantBuffer.Get(), cb);
-        mesh->Draw(context);
     };
 
-    if (ctx.scene) {
-        for (EntityId id : ctx.scene->GetEntities()) {
-            if (!ctx.scene->IsActiveInHierarchy(id)) {
-                continue;
-            }
-            const auto* mr = ctx.scene->GetMeshRenderer(id);
-            const auto* tr = ctx.scene->GetTransform(id);
-            if (!mr || !tr || !mr->castShadow) {
-                continue;
-            }
-
-            const XMFLOAT4X4* worldPtr = &tr->worldMatrix;
-            const AnimatorComponent* anim = nullptr;
-            if (mr->mesh && mr->mesh->IsSkinned() && mr->animatorEntity != kInvalidEntity) {
-                anim = ctx.scene->GetAnimator(mr->animatorEntity);
-                if (const auto* animTr = ctx.scene->GetTransform(mr->animatorEntity)) {
-                    worldPtr = &animTr->worldMatrix;
-                }
-            }
-
-            if (anim && !anim->boneMatrices.empty()) {
-                boneCb.hasSkinning = 1u;
-                const size_t cnt = (std::min)(anim->boneMatrices.size(), static_cast<size_t>(256));
-                for (size_t bi = 0; bi < cnt; ++bi) {
-                    boneCb.boneMatrices[bi] = anim->boneMatrices[bi];
-                }
-                Dx11Helpers::UpdateConstantBuffer(context, m_boneCB.Get(), boneCb);
-                lastWasSkinned = true;
-            } else if (lastWasSkinned) {
-                boneCb.hasSkinning = 0u;
-                Dx11Helpers::UpdateConstantBuffer(context, m_boneCB.Get(), boneCb);
-                lastWasSkinned = false;
-            }
-
-            drawCaster(mr->mesh, XMLoadFloat4x4(worldPtr));
+    auto computeDirViewProj = [](const XMFLOAT3& dirFloat) -> XMMATRIX {
+        const XMVECTOR lightDir = XMVector3Normalize(XMLoadFloat3(&dirFloat));
+        const XMVECTOR lightPos = XMVectorScale(lightDir, -15.0f);
+        const XMVECTOR target   = XMVectorZero();
+        XMVECTOR up = XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+        if (std::abs(XMVectorGetY(lightDir)) > 0.99f) {
+            up = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
         }
-    } else {
-        drawCaster(ctx.sphereMesh, XMMatrixTranslation(0.0f, 0.6f, 0.0f));
-        drawCaster(ctx.planeMesh, XMMatrixIdentity());
+        return XMMatrixMultiply(
+            XMMatrixLookAtLH(lightPos, target, up),
+            XMMatrixOrthographicLH(12.0f, 12.0f, 0.1f, 35.0f));
+    };
+
+    auto computeSpotViewProj = [](const LightData& light) -> XMMATRIX {
+        const XMVECTOR pos = XMLoadFloat3(&light.position);
+        const XMVECTOR dir = XMVector3Normalize(XMLoadFloat3(&light.direction));
+        XMVECTOR up = XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+        if (std::abs(XMVectorGetY(dir)) > 0.99f) {
+            up = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
+        }
+        float fov = XMConvertToRadians(120.0f);
+        if (light.type == static_cast<uint32_t>(LightType::Spot) ||
+            light.type == static_cast<uint32_t>(LightType::Projector)) {
+            const float halfAngle = std::acosf(std::clamp(light.outerCos, -0.999f, 0.999f));
+            fov = std::clamp(halfAngle * 2.0f, 0.1f, XM_PI - 0.05f);
+        }
+        const float farZ = (std::max)(light.range, 0.5f);
+        return XMMatrixMultiply(
+            XMMatrixLookAtLH(pos, XMVectorAdd(pos, dir), up),
+            XMMatrixPerspectiveFovLH(fov, 1.0f, 0.1f, farZ));
+    };
+
+    auto computePointFaceViewProj = [](const LightData& light, UINT face) -> XMMATRIX {
+        static constexpr XMFLOAT3 kFaceDirs[6] = {
+            {  1.0f,  0.0f,  0.0f }, // +X
+            { -1.0f,  0.0f,  0.0f }, // -X
+            {  0.0f,  1.0f,  0.0f }, // +Y
+            {  0.0f, -1.0f,  0.0f }, // -Y
+            {  0.0f,  0.0f,  1.0f }, // +Z
+            {  0.0f,  0.0f, -1.0f }, // -Z
+        };
+        static constexpr XMFLOAT3 kFaceUps[6] = {
+            { 0.0f, 1.0f,  0.0f }, // +X
+            { 0.0f, 1.0f,  0.0f }, // -X
+            { 0.0f, 0.0f, -1.0f }, // +Y
+            { 0.0f, 0.0f,  1.0f }, // -Y
+            { 0.0f, 1.0f,  0.0f }, // +Z
+            { 0.0f, 1.0f,  0.0f }, // -Z
+        };
+        const XMVECTOR pos    = XMLoadFloat3(&light.position);
+        const XMVECTOR target = XMVectorAdd(pos, XMLoadFloat3(&kFaceDirs[face]));
+        const XMVECTOR up     = XMLoadFloat3(&kFaceUps[face]);
+        const float    farZ   = (std::max)(light.range, 0.5f);
+        return XMMatrixMultiply(
+            XMMatrixLookAtLH(pos, target, up),
+            XMMatrixPerspectiveFovLH(XM_PIDIV2, 1.0f, 0.1f, farZ));
+    };
+
+    bool renderedAny = false;
+    for (const LightData& light : ctx.lights) {
+        if (light.shadowIndex < 0 || static_cast<size_t>(light.shadowIndex) >= RenderContext::kMaxShadowMaps) {
+            continue;
+        }
+        const UINT baseSlot = static_cast<UINT>(light.shadowIndex);
+        const bool isOmni   = (light.type == static_cast<uint32_t>(LightType::Point) ||
+                               light.type == static_cast<uint32_t>(LightType::AreaSphere));
+        const UINT faceCount = isOmni ? 6u : 1u;
+
+        for (UINT face = 0; face < faceCount; ++face) {
+            const UINT slot = baseSlot + face;
+            if (slot >= RenderContext::kMaxShadowMaps) {
+                break;
+            }
+            ID3D11DepthStencilView* dsv = ctx.shadowMap.GetSliceDsv(slot);
+            if (!dsv) {
+                continue;
+            }
+
+            const XMMATRIX lightVp = isOmni
+                ? computePointFaceViewProj(light, face)
+                : ((light.type == static_cast<uint32_t>(LightType::Directional))
+                    ? computeDirViewProj(light.direction)
+                    : computeSpotViewProj(light));
+            XMStoreFloat4x4(&ctx.shadowViewProjs[slot], lightVp);
+            if (ctx.sunShadowIndex == static_cast<int>(slot) || (!renderedAny && slot == 0)) {
+                XMStoreFloat4x4(&ctx.lightViewProj, lightVp);
+            }
+
+            context->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH, 1.0f, 0);
+            context->OMSetRenderTargets(0, nullptr, dsv);
+            renderSceneCasters(lightVp);
+            renderedAny = true;
+        }
     }
 
+    if (!renderedAny && !ctx.scene) {
+        if (ID3D11DepthStencilView* dsv0 = ctx.shadowMap.GetSliceDsv(0)) {
+            const XMMATRIX lightVp = computeDirViewProj(ctx.lightDir);
+            XMStoreFloat4x4(&ctx.shadowViewProjs[0], lightVp);
+            XMStoreFloat4x4(&ctx.lightViewProj, lightVp);
+            context->ClearDepthStencilView(dsv0, D3D11_CLEAR_DEPTH, 1.0f, 0);
+            context->OMSetRenderTargets(0, nullptr, dsv0);
+            renderSceneCasters(lightVp);
+        }
+    }
+
+    ctx.shadowMap.UpdatePreview(context);
     ctx.ClearBindings();
 }

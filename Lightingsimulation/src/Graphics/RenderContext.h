@@ -170,9 +170,12 @@ struct RenderContext {
 
     // ライト配列（StructuredBuffer<LightData> へ転送）
     static constexpr size_t kMaxCookieTextures = 4;
+    static constexpr size_t kMaxShadowMaps     = 16;
     std::vector<LightData>                 lights;
     std::vector<ID3D11ShaderResourceView*> cookieSrvs;
     DirectX::XMFLOAT4X4                    lightViewProj{};
+    std::array<DirectX::XMFLOAT4X4, kMaxShadowMaps> shadowViewProjs{};
+    int                    sunShadowIndex = -1;
     DirectX::XMFLOAT3      lightDir{ 0.577f, -0.577f, 0.577f }; // ShadowPass 用メインライト方向
 
     // IBL 設定
@@ -283,7 +286,7 @@ struct RenderContext {
             return false;
         }
         shadowMapSize = size;
-        return shadowMap.Create(device, size, size, true);
+        return shadowMap.Create(device, size, size, true, static_cast<UINT>(kMaxShadowMaps));
     }
 
     /// 全レンダーターゲットを生成・リサイズする。

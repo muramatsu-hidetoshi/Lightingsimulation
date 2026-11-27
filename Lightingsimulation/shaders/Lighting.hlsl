@@ -51,7 +51,7 @@ struct MaterialInstanceData {
 
 cbuffer LightingCB : register(b0) {
     float4x4 gInvViewProj;
-    float4x4 gLightViewProj;
+    float4x4 gShadowViewProjs[16];
     float3   gCameraPos;
     uint     gLightCount;
     float    gShadowBias;
@@ -86,7 +86,7 @@ Texture2D<float4>                      gAlbedoMetallic  : register(t0);
 Texture2D<float4>                      gNormalRoughness : register(t1);
 Texture2D<uint4>                       gIds             : register(t2);
 Texture2D<float>                       gDepth           : register(t3);
-Texture2D<float>                       gShadowMap       : register(t4);
+Texture2DArray<float>                  gShadowMap       : register(t4);
 Texture2D<float>                       gSsaoMap         : register(t5);
 StructuredBuffer<LightData>            gLights          : register(t6);
 TextureCube<float4>                    gIrradianceMap   : register(t7);
@@ -208,22 +208,47 @@ float EvaluateIESProfile(int profileIdx, float theta, float phi) {
     return saturate((core + ring1 + ring2) * (1.0 - smoothstep(0.88, 1.0, t)));
 }
 
-float ComputeShadowFactor(float3 worldPos, float3 N) {
-    if (gShadowEnabled == 0) {
+int SelectPointShadowFace(float3 dir) {
+    float3 a = abs(dir);
+    if (a.x >= a.y && a.x >= a.z) {
+        return (dir.x >= 0.0) ? 0 : 1;
+    }
+    if (a.y >= a.x && a.y >= a.z) {
+        return (dir.y >= 0.0) ? 2 : 3;
+    }
+    return (dir.z >= 0.0) ? 4 : 5;
+}
+
+float ComputeShadowFactor(float3 worldPos, float3 N, int shadowIndex, uint lightType, float3 lightPos) {
+    if (gShadowEnabled == 0 || shadowIndex < 0 || shadowIndex >= 16) {
         return 1.0;
     }
 
-    float4 shadowClip = mul(gLightViewProj, float4(worldPos + N * gShadowNormalBias, 1.0));
+    float3 biasedPos = worldPos + N * gShadowNormalBias;
+    int    sliceIdx  = shadowIndex;
+    if (lightType == 1u || lightType == 8u) {
+        sliceIdx += SelectPointShadowFace(biasedPos - lightPos);
+    }
+    if (sliceIdx < 0 || sliceIdx >= 16) {
+        return 1.0;
+    }
+
+    float4 shadowClip = mul(gShadowViewProjs[sliceIdx], float4(biasedPos, 1.0));
+    if (shadowClip.w <= 1e-5) {
+        return 1.0;
+    }
     float3 shadowNdc  = shadowClip.xyz / shadowClip.w;
     float2 shadowUv   = shadowNdc.xy * float2(0.5, -0.5) + 0.5;
 
-    if (shadowUv.x < 0.0 || shadowUv.x > 1.0 || shadowUv.y < 0.0 || shadowUv.y > 1.0 || shadowNdc.z > 1.0) {
+    if (shadowUv.x < 0.0 || shadowUv.x > 1.0 || shadowUv.y < 0.0 || shadowUv.y > 1.0 ||
+        shadowNdc.z < 0.0 || shadowNdc.z > 1.0) {
         return 1.0;
     }
 
     float compareDepth = shadowNdc.z - gShadowBias;
+    float slice        = float(sliceIdx);
     if (gShadowPcf == 0) {
-        return gShadowMap.SampleCmpLevelZero(gShadowSampler, shadowUv, compareDepth);
+        return gShadowMap.SampleCmpLevelZero(gShadowSampler, float3(shadowUv, slice), compareDepth);
     }
 
     float texelSize = 1.0 / max(gShadowMapSize, 1.0);
@@ -232,7 +257,7 @@ float ComputeShadowFactor(float3 worldPos, float3 N) {
     for (int y = -1; y <= 1; ++y) {
         [unroll]
         for (int x = -1; x <= 1; ++x) {
-            sum += gShadowMap.SampleCmpLevelZero(gShadowSampler, shadowUv + float2(x, y) * texelSize, compareDepth);
+            sum += gShadowMap.SampleCmpLevelZero(gShadowSampler, float3(shadowUv + float2(x, y) * texelSize, slice), compareDepth);
         }
     }
     return sum / 9.0;
@@ -622,7 +647,7 @@ float4 PSMain(VSOutput input) : SV_Target0 {
         float3 kD       = (1.0 - F) * (1.0 - metallic);
         float3 diffuse  = kD * albedo / PI;
 
-        float rawShadow = (light.shadowIndex >= 0) ? ComputeShadowFactor(worldPos, N) : 1.0;
+        float rawShadow = (light.shadowIndex >= 0) ? ComputeShadowFactor(worldPos, N, light.shadowIndex, light.type, light.position) : 1.0;
         float shadow    = lerp(1.0, rawShadow, layerScale.z);
 
         // 2.5D / RimAnime: Diffuse のみ階調化カーブ＋影色ティントを適用

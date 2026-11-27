@@ -12,9 +12,9 @@ cbuffer ToneMapCB : register(b0) {
 Texture2D<float4> gHdrInput        : register(t0);
 Texture2D<float4> gAlbedoMetallic  : register(t1);
 Texture2D<float4> gNormalRoughness : register(t2);
-Texture2D<float>  gDepth           : register(t3);
-Texture2D<float>  gShadowMap       : register(t4);
-Texture2D<float>  gSsaoMap         : register(t5);
+Texture2D<float>       gDepth           : register(t3);
+Texture2DArray<float>  gShadowMap       : register(t4);
+Texture2D<float>       gSsaoMap         : register(t5);
 
 SamplerState gLinearClamp : register(s0);
 
@@ -68,9 +68,9 @@ float4 PSMain(VSOutput input) : SV_Target0 {
         return float4(vis, vis, vis, 1.0);
     }
     if (gDebugViewMode == 6) {
-        uint w, h;
-        gShadowMap.GetDimensions(w, h);
-        int3 shadowCoord = int3(input.uv * float2(w, h), 0);
+        uint w, h, elems;
+        gShadowMap.GetDimensions(w, h, elems);
+        int4 shadowCoord = int4(input.uv * float2(w, h), 0, 0);
         float sd = gShadowMap.Load(shadowCoord);
         return float4(sd, sd, sd, 1.0);
     }

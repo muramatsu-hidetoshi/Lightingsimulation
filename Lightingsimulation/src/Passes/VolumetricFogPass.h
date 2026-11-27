@@ -5,6 +5,7 @@
 #include <wrl/client.h>
 #include <array>
 #include "../Graphics/RenderPass.h"
+#include "../Graphics/RenderContext.h"
 #include "../Graphics/ShaderHotReload.h"
 
 /// 1/2 解像度レイマーチングによる Volumetric Fog / God Rays パス。
@@ -26,6 +27,7 @@ private:
     struct alignas(16) FogCB {
         DirectX::XMFLOAT4X4 invViewProj;
         DirectX::XMFLOAT4X4 lightViewProj;
+        DirectX::XMFLOAT4X4 shadowViewProjs[RenderContext::kMaxShadowMaps];
         DirectX::XMFLOAT3   cameraPos;
         float               density;
         DirectX::XMFLOAT3   sunDir;
@@ -40,7 +42,7 @@ private:
         UINT                lightCount;
         DirectX::XMFLOAT2   texelSize;
         int                 shadowEnabled;
-        float               pad;
+        int                 sunShadowIndex;
     };
 
     ShaderHotReload m_vs;

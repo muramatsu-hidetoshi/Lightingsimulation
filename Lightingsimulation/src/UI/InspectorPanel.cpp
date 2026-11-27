@@ -381,6 +381,18 @@ void InspectorPanel::Draw(Scene& scene, RenderContext& ctx, EditorState& state) 
             }
             ImGui::SliderFloat("Light Intensity", &lc->intensity, 0.0f, 30.0f);
 
+            const bool supportsShadow =
+                (lc->type == LightType::Directional || lc->type == LightType::Point     ||
+                 lc->type == LightType::Spot        || lc->type == LightType::Projector ||
+                 lc->type == LightType::IES         || lc->type == LightType::AreaRect  ||
+                 lc->type == LightType::AreaDisk    || lc->type == LightType::AreaSphere);
+            if (supportsShadow) {
+                bool castShadow = (lc->shadowIndex >= 0);
+                if (ImGui::Checkbox("Cast Shadow", &castShadow)) {
+                    lc->shadowIndex = castShadow ? 0 : -1;
+                }
+            }
+
             if (lc->type != LightType::Directional && lc->type != LightType::Hemisphere) {
                 ImGui::SliderFloat("Light Range", &lc->range, 0.5f, 30.0f);
             }

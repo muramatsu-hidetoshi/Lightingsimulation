@@ -20,6 +20,7 @@ struct LightData {
 cbuffer FogCB : register(b0) {
     float4x4 gInvViewProj;
     float4x4 gLightViewProj;
+    float4x4 gShadowViewProjs[16];
     float3   gCameraPos;
     float    gDensity;
     float3   gSunDir;
@@ -34,11 +35,11 @@ cbuffer FogCB : register(b0) {
     uint     gLightCount;
     float2   gTexelSize;
     int      gShadowEnabled;
-    float    gPad;
+    int      gSunShadowIndex;
 };
 
 Texture2D<float>            gDepth     : register(t0);
-Texture2D<float>            gShadowMap : register(t1);
+Texture2DArray<float>       gShadowMap : register(t1);
 StructuredBuffer<LightData> gLights    : register(t2);
 Texture2D<float4>           gFogTex    : register(t3);
 Texture2D<float4>           gSceneHdr  : register(t4);
@@ -71,7 +72,7 @@ float PhaseHG(float cosTheta, float g) {
 }
 
 float SampleSunShadow(float3 worldPos) {
-    if (gShadowEnabled == 0) {
+    if (gShadowEnabled == 0 || gSunShadowIndex < 0) {
         return 1.0;
     }
     float4 lightClip = mul(gLightViewProj, float4(worldPos, 1.0));
@@ -80,7 +81,42 @@ float SampleSunShadow(float3 worldPos) {
     if (shadowUv.x < 0.0 || shadowUv.x > 1.0 || shadowUv.y < 0.0 || shadowUv.y > 1.0 || ndc.z < 0.0 || ndc.z > 1.0) {
         return 1.0;
     }
-    return gShadowMap.SampleCmpLevelZero(gShadowSampler, shadowUv, ndc.z - 0.002);
+    return gShadowMap.SampleCmpLevelZero(gShadowSampler, float3(shadowUv, float(gSunShadowIndex)), ndc.z - 0.002);
+}
+
+int SelectPointShadowFace(float3 dir) {
+    float3 a = abs(dir);
+    if (a.x >= a.y && a.x >= a.z) {
+        return (dir.x >= 0.0) ? 0 : 1;
+    }
+    if (a.y >= a.x && a.y >= a.z) {
+        return (dir.y >= 0.0) ? 2 : 3;
+    }
+    return (dir.z >= 0.0) ? 4 : 5;
+}
+
+float SampleLightShadow(float3 worldPos, LightData l) {
+    if (gShadowEnabled == 0 || l.shadowIndex < 0 || l.shadowIndex >= 16) {
+        return 1.0;
+    }
+    int sliceIdx = l.shadowIndex;
+    if (l.type == 1u || l.type == 8u) {
+        sliceIdx += SelectPointShadowFace(worldPos - l.position);
+    }
+    if (sliceIdx < 0 || sliceIdx >= 16) {
+        return 1.0;
+    }
+    float4 lightClip = mul(gShadowViewProjs[sliceIdx], float4(worldPos, 1.0));
+    if (lightClip.w <= 1e-5) {
+        return 1.0;
+    }
+    float3 ndc      = lightClip.xyz / lightClip.w;
+    float2 shadowUv = ndc.xy * float2(0.5, -0.5) + 0.5;
+    if (shadowUv.x < 0.0 || shadowUv.x > 1.0 || shadowUv.y < 0.0 || shadowUv.y > 1.0 ||
+        ndc.z < 0.0 || ndc.z > 1.0) {
+        return 1.0;
+    }
+    return gShadowMap.SampleCmpLevelZero(gShadowSampler, float3(shadowUv, float(sliceIdx)), ndc.z - 0.0015);
 }
 
 float4 PSRayMarch(VSOutput input) : SV_Target0 {
@@ -147,8 +183,9 @@ float4 PSRayMarch(VSOutput input) : SV_Target0 {
                 continue;
             }
 
-            float p = PhaseHG(dot(rayDir, L), gAnisotropy * 0.75);
-            stepLight += l.color * (l.intensity * atten * p);
+            float p           = PhaseHG(dot(rayDir, L), gAnisotropy * 0.75);
+            float lightShadow = SampleLightShadow(pos, l);
+            stepLight += l.color * (l.intensity * atten * p * lightShadow);
         }
 
         float stepExtinction = localDensity * stepSize;
