@@ -24,7 +24,9 @@
 ## 3. 現在の実装済みアーキテクチャ
 
 ### 描画パイプライン実行順 (`Lightingsimulation/src/main.cpp`)
-1. **`ShadowPass`** (`shaders/Shadow.hlsl`): メイン平行光源 (`ctx.lightDir`) 用深度マップ (`R32_TYPELESS`)
+1. **`ShadowPass`** (`shaders/Shadow.hlsl`):
+   - **`Texture2DArray` (最大 16 スライス, `R32_TYPELESS`)** による複数ライトシャドウ対応（`Scene::SyncLightsToContext` で自動割り当て、`Buffer Preview` 用 2D プレビュー SRV 保持）
+   - `Directional`（平行投影）、`Spot` / `Projector` / `IES` / 片面 `Area`（透視投影）、`Point` / `AreaSphere`（`±XYZ` 6 面全方向・FOV 90°）に対応
 2. **`GBufferPass`** (`shaders/GBuffer.hlsl`):
    - MRT 4 枚 + Depth (`RT0`: Albedo/Metallic, `RT1`: Normal/Roughness, `RT2`: MaterialID/LightingID/OutlineMask, `RT3`: `EntityId` `R32_UINT`)
    - プリミティブ・Assimp モデル・スキニングアニメーション (`BoneCB`) 対応
@@ -38,8 +40,9 @@
    - **2.5D 階調化カーブ**:
      - `256×1` 動的テクスチャ (`R32G32_FLOAT`, `t16`) に Direct / Indirect カーブを格納（Step/Linear モード、`0.008` フェザー）
    - **Lighting Layers (ID 0..7)** & 各種シェーディングモデル（PBR / Clay / Hologram / AnimeRim / SSS / Painterly / Comic 等）
+   - **複数シャドウ参照**: `gShadowViewProjs[16]` と `Texture2DArray`（`SelectPointShadowFace` による 6 面判定対応）
 5. **`SSRPass`** (`shaders/SSR.hlsl`): スクリーンスペース反射
-6. **`VolumetricFogPass`** (`shaders/VolumetricFog.hlsl`): 1/2 解像度レイマーチング（Sun ShadowMap 連動ゴッドレイ + Point/Spot/Sphere/IES 霧散乱 + Height Fog + Bilateral Blur）
+6. **`VolumetricFogPass`** (`shaders/VolumetricFog.hlsl`): 1/2 解像度レイマーチング（Sun + Spot/Projector/IES/Point/AreaSphere の Shadow 配列連動ゴッドレイ + Height Fog + Bilateral Blur）
 7. **`EdgeRimPass`** (`shaders/EdgeRim.hlsl`): 深度・法線アウトライン + スクリーンスペース・リムライト
 8. **`BloomPass`** (`shaders/Bloom.hlsl`): Bloom + ディフュージョンフィルター
 9. **`ToneMapPass`** (`shaders/ToneMap.hlsl`): ACES トーンマップ + カラーグレーディング・ビネット・色収差（SMAA 有効時は `ctx.ldrColor` へ出力）
@@ -53,16 +56,18 @@
 - **UI パネル**:
   - `ControlPanel.cpp`: 4 タブ構成（`Lighting` / `2.5D / Cel` / `Post & AA` / `System`）、Direct/Indirect 階調化カーブグラフエディタ、`Buffer Preview`。
   - `HierarchyPanel.cpp`: 親子階層管理・複製・削除・プリミティブ/ライト/モデル追加。
-  - `InspectorPanel.cpp`: Transform / MeshRenderer / Material / LightComponent 全種・テクスチャ D&D / Animator 再生制御。
+  - `InspectorPanel.cpp`: Transform / MeshRenderer / Material / LightComponent 全種（`Cast Shadow` 切替含む）・テクスチャ D&D / Animator 再生制御。
   - `ProjectPanel.cpp`: 上部 2 行ツールバー（1 行目: Import/Refresh/Search/Size、2 行目: ハイライト付き `Scene:` 入力 + `Save Scene` / `Load Scene...`）+ アセットグリッド。
 - **検証用デモシーン (`Lightingsimulation/assets/Scenes/`)**:
   - `default.scene.json`
   - `volumetric_fog_demo.scene.json`（ゴッドレイ・霧散乱確認用）
   - `toon_curve_demo.scene.json`（直接光/間接光の多段階調確認用）
+  - `multi_shadow_demo.scene.json`（Directional + Spot 2 灯 + Point 6 面の複数シャドウ確認用）
+  - `volumetric_spot_shadow_demo.scene.json`（障害物で遮られる影付き Volumetric Spot 光条確認用）
 
 ---
 
 ## 4. 次のチャットでの引き継ぎ・拡張候補
-1. **新規ライト 5 種の実機確認と微調整**: `Ring Light` / `Area Disk` / `Sphere Area` / `Textured Area` / `IES Light` の見た目・パラメータ調整やデモシーン作成。
-2. **Spot Light 等の個別シャドウマップ対応**: 複数ライトの影や、影付きボリューメトリック・スポットライトの実装。
-3. **TAA（Temporal Anti-Aliasing）または Clustered Shading 検討**: Velocity バッファ追加による動きのあるシーンのチラつき抑制など。
+1. **フラスタムカリングの導入**: 特に 6 面 Point シャドウ等で `ShadowPass` / `GBufferPass` の描画負荷が増えるため、AABB / 境界球と各視錐台の交差判定によるカリング最適化。
+2. **Clustered Shading（ライトカリング）検討**: Compute Shader による 3D クラスター分割で `LightingPass` のライト総当たり負荷を削減。
+3. **新規ライト 5 種の実機確認と微調整**: `Ring Light` / `Area Disk` / `Sphere Area` / `Textured Area` / `IES Light` の見た目・パラメータ調整やデモシーン作成。

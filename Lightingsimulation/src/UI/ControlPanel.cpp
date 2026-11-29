@@ -481,6 +481,10 @@ void ControlPanel::Draw(
                 }
                 ImGui::Checkbox("Debug Show UV", &ctx.debugShowUv);
                 Tip("各ピクセルに届いているUV座標(R=U, G=V)を可視化します");
+                ImGui::Checkbox("Frustum Culling", &ctx.frustumCullingEnabled);
+                Tip("カメラ・各ライト視錐台の外にあるオブジェクト描画をスキップします");
+                ImGui::TextDisabled("GBuffer: Drawn %u / Culled %u", ctx.gbufferDrawnCount, ctx.gbufferCulledCount);
+                ImGui::TextDisabled("Shadow : Drawn %u / Culled %u", ctx.shadowDrawnCount, ctx.shadowCulledCount);
             }
 
             if (ImGui::CollapsingHeader("Shader Hot-Reload")) {

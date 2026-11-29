@@ -121,6 +121,21 @@ bool Mesh::CreateBuffers(
     }
 
     m_indexCount = indexCount;
+
+    // 頂点座標からローカル AABB (center / extents) を算出
+    XMFLOAT3 minP = vertices[0].position;
+    XMFLOAT3 maxP = vertices[0].position;
+    for (UINT i = 1; i < vertexCount; ++i) {
+        const XMFLOAT3& p = vertices[i].position;
+        if (p.x < minP.x) minP.x = p.x;
+        if (p.y < minP.y) minP.y = p.y;
+        if (p.z < minP.z) minP.z = p.z;
+        if (p.x > maxP.x) maxP.x = p.x;
+        if (p.y > maxP.y) maxP.y = p.y;
+        if (p.z > maxP.z) maxP.z = p.z;
+    }
+    m_boundsCenter  = { (minP.x + maxP.x) * 0.5f, (minP.y + maxP.y) * 0.5f, (minP.z + maxP.z) * 0.5f };
+    m_boundsExtents = { (maxP.x - minP.x) * 0.5f, (maxP.y - minP.y) * 0.5f, (maxP.z - minP.z) * 0.5f };
     return true;
 }
 

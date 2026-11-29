@@ -217,6 +217,13 @@ struct RenderContext {
     float shadowNormalBias = 0.02f;
     bool  shadowPcf        = true;
 
+    // フラスタムカリング設定 & 統計
+    bool frustumCullingEnabled = true;
+    UINT gbufferDrawnCount     = 0;
+    UINT gbufferCulledCount    = 0;
+    UINT shadowDrawnCount      = 0;
+    UINT shadowCulledCount     = 0;
+
     // SSAO 設定
     bool  ssaoEnabled = true;
     float ssaoRadius  = 0.5f;

@@ -1,5 +1,6 @@
 #include "GBufferPass.h"
 #include "../Graphics/Dx11Helpers.h"
+#include "../Graphics/Frustum.h"
 #include "../Graphics/Material.h"
 #include "../Graphics/Mesh.h"
 #include "../Graphics/RenderContext.h"
@@ -358,27 +359,43 @@ void GBufferPass::Execute(RenderContext& ctx) {
         }
     };
 
+    ctx.gbufferDrawnCount  = 0;
+    ctx.gbufferCulledCount = 0;
+
     if (ctx.scene) {
+        const Frustum cameraFrustum = Frustum::FromViewProj(vpMat);
         for (EntityId id : ctx.scene->GetEntities()) {
             if (!ctx.scene->IsActiveInHierarchy(id)) {
                 continue;
             }
             const auto* mr = ctx.scene->GetMeshRenderer(id);
             const auto* tr = ctx.scene->GetTransform(id);
-            if (!mr || !tr) {
+            if (!mr || !tr || !mr->mesh || !mr->mesh->IsValid()) {
                 continue;
             }
 
             const XMFLOAT4X4* worldPtr     = &tr->worldMatrix;
             const XMFLOAT4X4* worldInvTPtr = &tr->worldInvTranspose;
             const AnimatorComponent* anim  = nullptr;
-            if (mr->mesh && mr->mesh->IsSkinned() && mr->animatorEntity != kInvalidEntity) {
+            if (mr->mesh->IsSkinned() && mr->animatorEntity != kInvalidEntity) {
                 anim = ctx.scene->GetAnimator(mr->animatorEntity);
                 if (const auto* animTr = ctx.scene->GetTransform(mr->animatorEntity)) {
                     worldPtr     = &animTr->worldMatrix;
                     worldInvTPtr = &animTr->worldInvTranspose;
                 }
             }
+
+            const bool isAnimated = (anim && !anim->boneMatrices.empty());
+            if (ctx.frustumCullingEnabled && !isAnimated) {
+                if (!cameraFrustum.IntersectsAABB(
+                    mr->mesh->GetBoundsCenter(),
+                    mr->mesh->GetBoundsExtents(),
+                    XMLoadFloat4x4(worldPtr))) {
+                    ++ctx.gbufferCulledCount;
+                    continue;
+                }
+            }
+            ++ctx.gbufferDrawnCount;
 
             if (anim && !anim->boneMatrices.empty()) {
                 boneCb.hasSkinning = 1u;

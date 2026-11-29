@@ -75,6 +75,8 @@ public:
     bool IsValid() const { return m_vertexBuffer && m_indexBuffer && m_indexCount > 0; }
     bool IsSkinned() const { return m_isSkinned; }
     void SetSkinned(bool skinned) { m_isSkinned = skinned; }
+    const DirectX::XMFLOAT3& GetBoundsCenter() const { return m_boundsCenter; }
+    const DirectX::XMFLOAT3& GetBoundsExtents() const { return m_boundsExtents; }
 
 private:
     bool CreateBuffers(
@@ -89,6 +91,8 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_indexBuffer;
     UINT                                 m_indexCount = 0;
     bool                                 m_isSkinned  = false;
+    DirectX::XMFLOAT3                    m_boundsCenter{ 0.0f, 0.0f, 0.0f };
+    DirectX::XMFLOAT3                    m_boundsExtents{ 0.5f, 0.5f, 0.5f };
     std::vector<SubMesh>                 m_subMeshes;
     std::vector<ModelMaterial>           m_materials;
 };
