@@ -256,6 +256,10 @@ void InspectorPanel::Draw(Scene& scene, RenderContext& ctx, EditorState& state) 
                         ImGui::ColorEdit3("Base Color", &mat->baseColor.x);
                         ImGui::SliderFloat("Mat Metallic", &mat->metallic, 0.0f, 1.0f);
                         ImGui::SliderFloat("Mat Roughness", &mat->roughness, 0.04f, 1.0f);
+                        ImGui::Checkbox("Transparent (Forward)", &mat->transparent);
+                        if (mat->transparent) {
+                            ImGui::SliderFloat("Opacity", &mat->opacity, 0.02f, 1.0f);
+                        }
                         ImGui::DragFloat2("UV Scale", &mat->uvScale.x, 0.05f, 0.01f, 32.0f);
                         ImGui::DragFloat2("UV Offset", &mat->uvOffset.x, 0.01f, -10.0f, 10.0f);
 

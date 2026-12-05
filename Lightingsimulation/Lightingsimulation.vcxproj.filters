@@ -93,6 +93,9 @@
     <ClCompile Include="src\Passes\LightingPass.cpp">
       <Filter>src\Passes</Filter>
     </ClCompile>
+    <ClCompile Include="src\Passes\ForwardTransparentPass.cpp">
+      <Filter>src\Passes</Filter>
+    </ClCompile>
     <ClCompile Include="src\Passes\SSRPass.cpp">
       <Filter>src\Passes</Filter>
     </ClCompile>
@@ -102,7 +105,13 @@
     <ClCompile Include="src\Passes\BloomPass.cpp">
       <Filter>src\Passes</Filter>
     </ClCompile>
+    <ClCompile Include="src\Passes\VolumetricFogPass.cpp">
+      <Filter>src\Passes</Filter>
+    </ClCompile>
     <ClCompile Include="src\Passes\ToneMapPass.cpp">
+      <Filter>src\Passes</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Passes\SMAAPass.cpp">
       <Filter>src\Passes</Filter>
     </ClCompile>
     <ClCompile Include="src\Scene\Scene.cpp">
@@ -161,10 +170,19 @@
     <ClInclude Include="src\Core\SceneSerializer.h">
       <Filter>src\Core</Filter>
     </ClInclude>
+    <ClInclude Include="src\Core\UndoHistory.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
     <ClInclude Include="src\Graphics\AnimationData.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="src\Graphics\Dx11Helpers.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Graphics\Frustum.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Graphics\GpuProfiler.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="src\Graphics\Material.h">
@@ -206,6 +224,9 @@
     <ClInclude Include="src\Passes\LightingPass.h">
       <Filter>src\Passes</Filter>
     </ClInclude>
+    <ClInclude Include="src\Passes\ForwardTransparentPass.h">
+      <Filter>src\Passes</Filter>
+    </ClInclude>
     <ClInclude Include="src\Passes\SSRPass.h">
       <Filter>src\Passes</Filter>
     </ClInclude>
@@ -215,7 +236,13 @@
     <ClInclude Include="src\Passes\BloomPass.h">
       <Filter>src\Passes</Filter>
     </ClInclude>
+    <ClInclude Include="src\Passes\VolumetricFogPass.h">
+      <Filter>src\Passes</Filter>
+    </ClInclude>
     <ClInclude Include="src\Passes\ToneMapPass.h">
+      <Filter>src\Passes</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Passes\SMAAPass.h">
       <Filter>src\Passes</Filter>
     </ClInclude>
     <ClInclude Include="src\Scene\Components.h">
@@ -286,7 +313,19 @@
     <None Include="shaders\Bloom.hlsl">
       <Filter>shaders</Filter>
     </None>
+    <None Include="shaders\VolumetricFog.hlsl">
+      <Filter>shaders</Filter>
+    </None>
     <None Include="shaders\ToneMap.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\SMAA.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\ClusterCull.hlsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="shaders\ForwardTransparent.hlsl">
       <Filter>shaders</Filter>
     </None>
   </ItemGroup>

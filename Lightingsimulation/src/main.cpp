@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <commdlg.h>
 #include <d3d11.h>
 #include <dxgi1_6.h>
 #include <DirectXMath.h>
@@ -16,9 +17,12 @@
 #include "ImGuizmo.h"
 
 #include "Core/AssetDatabase.h"
+#include "Core/JsonUtil.h"
 #include "Core/PresetManager.h"
 #include "Core/SceneSerializer.h"
+#include "Core/UndoHistory.h"
 #include "Graphics/RenderContext.h"
+#include "Graphics/GpuProfiler.h"
 #include "Graphics/Mesh.h"
 #include "Scene/Scene.h"
 #include "UI/EditorState.h"
@@ -31,6 +35,7 @@
 #include "Passes/GBufferPass.h"
 #include "Passes/SSAOPass.h"
 #include "Passes/LightingPass.h"
+#include "Passes/ForwardTransparentPass.h"
 #include "Passes/SSRPass.h"
 #include "Passes/VolumetricFogPass.h"
 #include "Passes/EdgeRimPass.h"
@@ -54,6 +59,8 @@ using namespace DirectX;
 using Microsoft::WRL::ComPtr;
 
 namespace {
+
+bool g_closeRequested = false;
 
 constexpr wchar_t kWindowClassName[] = L"LightingSimulationWindowClass";
 constexpr wchar_t kWindowTitle[]     = L"Lighting Simulation (DX11)";
@@ -267,6 +274,9 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             ResizeSwapChain(g_dx11, g_renderCtx, LOWORD(lParam), HIWORD(lParam));
         }
         return 0;
+    case WM_CLOSE:
+        g_closeRequested = true;
+        return 0;
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
@@ -345,6 +355,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     GBufferPass  gbufferPass;
     SSAOPass     ssaoPass;
     LightingPass lightingPass;
+    ForwardTransparentPass forwardTransparentPass;
     SSRPass           ssrPass;
     VolumetricFogPass volumetricFogPass;
     EdgeRimPass       edgeRimPass;
@@ -355,6 +366,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         !gbufferPass.Initialize(g_dx11.device.Get()) ||
         !ssaoPass.Initialize(g_dx11.device.Get()) ||
         !lightingPass.Initialize(g_dx11.device.Get(), g_dx11.context.Get()) ||
+        !forwardTransparentPass.Initialize(g_dx11.device.Get()) ||
         !ssrPass.Initialize(g_dx11.device.Get()) ||
         !volumetricFogPass.Initialize(g_dx11.device.Get()) ||
         !edgeRimPass.Initialize(g_dx11.device.Get()) ||
@@ -453,7 +465,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     editorState.presetFiles = PresetManager::ListPresetFiles();
 
     PipelinePasses passes{
-        &shadowPass, &gbufferPass, &ssaoPass, &lightingPass,
+        &shadowPass, &gbufferPass, &ssaoPass, &lightingPass, &forwardTransparentPass,
         &ssrPass, &volumetricFogPass, &edgeRimPass, &bloomPass, &toneMapPass, &smaaPass
     };
 
@@ -531,6 +543,13 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     editorState.selectedEntity = editorState.mainObjId;
     SceneSerializer::LoadLastSceneOnStartup("editor_settings.json", g_scene, g_renderCtx, passes, editorState);
 
+    UndoHistory undoHistory;
+    undoHistory.Reset(SceneSerializer::BuildSceneJson(g_scene, g_renderCtx, passes, editorState, true));
+    editorState.resetUndoHistory = false;
+
+    GpuProfiler gpuProfiler;
+    gpuProfiler.Initialize(g_dx11.device.Get());
+
     MSG msg{};
     while (msg.message != WM_QUIT) {
         if (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -544,6 +563,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         gbufferPass.UpdateShaders(g_dx11.device.Get());
         ssaoPass.UpdateShaders(g_dx11.device.Get());
         lightingPass.UpdateShaders(g_dx11.device.Get());
+        forwardTransparentPass.UpdateShaders(g_dx11.device.Get());
         ssrPass.UpdateShaders(g_dx11.device.Get());
         volumetricFogPass.UpdateShaders(g_dx11.device.Get());
         edgeRimPass.UpdateShaders(g_dx11.device.Get());
@@ -557,9 +577,155 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         ImGui::NewFrame();
         ImGuizmo::BeginFrame();
 
+        static float s_statusTimer = 0.0f;
+        static std::string s_statusBanner;
+        if (s_statusTimer > 0.0f) {
+            s_statusTimer = (std::max)(0.0f, s_statusTimer - io.DeltaTime);
+        }
+
+        auto showBanner = [&](const std::string& msg) {
+            s_statusBanner = msg;
+            s_statusTimer  = 2.5f;
+        };
+
+        auto saveSceneToPath = [&](const std::filesystem::path& path) -> bool {
+            std::string err;
+            if (SceneSerializer::SaveScene(path, g_scene, g_renderCtx, passes, editorState, err)) {
+                const std::string fileName = JsonUtil::PathToUtf8(path.filename());
+                editorState.presetStatus = "Scene Saved: " + fileName;
+                editorState.modelError.clear();
+                showBanner("Saved: " + fileName);
+                return true;
+            }
+            editorState.modelError = err;
+            showBanner("Save Failed");
+            return false;
+        };
+
+        auto saveCurrentScene = [&]() -> bool {
+            if (!editorState.currentScenePath.empty()) {
+                return saveSceneToPath(JsonUtil::Utf8ToPath(editorState.currentScenePath));
+            }
+            const std::string safeName = editorState.currentSceneName.empty()
+                ? std::string("default")
+                : editorState.currentSceneName;
+            return saveSceneToPath(assetDb.GetAssetsRoot() / "Scenes" / (safeName + ".scene.json"));
+        };
+
+        auto saveSceneAs = [&]() {
+            wchar_t fileBuf[MAX_PATH] = {};
+            const std::string safeName = editorState.currentSceneName.empty()
+                ? std::string("scene")
+                : editorState.currentSceneName;
+            const std::wstring defaultW = JsonUtil::Utf8ToPath(safeName + ".scene.json").wstring();
+            wcsncpy_s(fileBuf, defaultW.c_str(), _TRUNCATE);
+
+            const auto scenesDir = assetDb.GetAssetsRoot() / "Scenes";
+            const std::wstring initDir = scenesDir.wstring();
+            OPENFILENAMEW ofn{};
+            ofn.lStructSize     = sizeof(ofn);
+            ofn.hwndOwner       = hwnd;
+            ofn.lpstrFilter     = L"Scene JSON (*.scene.json)\0*.scene.json\0All Files (*.*)\0*.*\0";
+            ofn.lpstrInitialDir = initDir.c_str();
+            ofn.lpstrFile       = fileBuf;
+            ofn.nMaxFile        = MAX_PATH;
+            ofn.lpstrDefExt     = L"scene.json";
+            ofn.Flags           = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+            if (GetSaveFileNameW(&ofn)) {
+                saveSceneToPath(std::filesystem::path(fileBuf));
+            }
+        };
+
+        auto openSceneDialog = [&]() {
+            wchar_t fileBuf[MAX_PATH] = {};
+            const auto scenesDir = assetDb.GetAssetsRoot() / "Scenes";
+            const std::wstring initDir = scenesDir.wstring();
+            OPENFILENAMEW ofn{};
+            ofn.lStructSize     = sizeof(ofn);
+            ofn.hwndOwner       = hwnd;
+            ofn.lpstrFilter     = L"Scene JSON (*.scene.json)\0*.scene.json\0All Files (*.*)\0*.*\0";
+            ofn.lpstrInitialDir = initDir.c_str();
+            ofn.lpstrFile       = fileBuf;
+            ofn.nMaxFile        = MAX_PATH;
+            ofn.Flags           = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+            if (GetOpenFileNameW(&ofn)) {
+                std::string err;
+                const std::filesystem::path p(fileBuf);
+                if (SceneSerializer::LoadScene(p, g_scene, g_renderCtx, passes, editorState, err)) {
+                    editorState.modelError.clear();
+                    showBanner("Loaded: " + JsonUtil::PathToUtf8(p.filename()));
+                } else {
+                    editorState.modelError = err;
+                    showBanner("Load Failed");
+                }
+            }
+        };
+
+        auto performUndo = [&]() {
+            if (const auto* snap = undoHistory.StepUndo()) {
+                if (SceneSerializer::ApplySceneJson(*snap, g_scene, g_renderCtx, passes, editorState, true)) {
+                    undoHistory.SyncCurrent(SceneSerializer::BuildSceneJson(g_scene, g_renderCtx, passes, editorState, true));
+                    showBanner("Undo");
+                }
+            }
+        };
+
+        auto performRedo = [&]() {
+            if (const auto* snap = undoHistory.StepRedo()) {
+                if (SceneSerializer::ApplySceneJson(*snap, g_scene, g_renderCtx, passes, editorState, true)) {
+                    undoHistory.SyncCurrent(SceneSerializer::BuildSceneJson(g_scene, g_renderCtx, passes, editorState, true));
+                    showBanner("Redo");
+                }
+            }
+        };
+
+        auto requestOpenSceneDialog = [&]() {
+            if (editorState.isDirty) {
+                editorState.pendingDiscardAction = EditorState::PendingDiscardAction::OpenSceneDialog;
+            } else {
+                openSceneDialog();
+            }
+        };
+
+        if (g_closeRequested) {
+            g_closeRequested = false;
+            if (editorState.isDirty) {
+                editorState.pendingDiscardAction = EditorState::PendingDiscardAction::ExitApp;
+            } else {
+                DestroyWindow(hwnd);
+            }
+        }
+
         // 上部ツールバー & DockSpace（中央透過 + ウィンドウサイズ可変追従）
         static bool s_resetDockLayout = !std::filesystem::exists("imgui_layout_v2.ini");
         if (ImGui::BeginMainMenuBar()) {
+            if (ImGui::BeginMenu("File")) {
+                if (ImGui::MenuItem("Save Scene", "Ctrl+S")) {
+                    saveCurrentScene();
+                }
+                if (ImGui::MenuItem("Save Scene As...", "Ctrl+Shift+S")) {
+                    saveSceneAs();
+                }
+                if (ImGui::MenuItem("Open Scene...", "Ctrl+O")) {
+                    requestOpenSceneDialog();
+                }
+                ImGui::Separator();
+                if (ImGui::MenuItem("Exit", "Alt+F4")) {
+                    PostMessageW(hwnd, WM_CLOSE, 0, 0);
+                }
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu("Edit")) {
+                if (ImGui::MenuItem("Undo", "Ctrl+Z", false, undoHistory.CanUndo())) {
+                    performUndo();
+                }
+                if (ImGui::MenuItem("Redo", "Ctrl+Y", false, undoHistory.CanRedo())) {
+                    performRedo();
+                }
+                ImGui::EndMenu();
+            }
+            ImGui::Separator();
+
             const char* viewItems[] = { "Final", "Albedo", "Normal", "Roughness", "Metallic", "Depth", "ShadowMap", "SSAO" };
             int viewIdx = static_cast<int>(g_renderCtx.debugView);
             ImGui::TextDisabled("View");
@@ -580,6 +746,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
             }
             if (ImGui::SmallButton("Reset Layout")) {
                 s_resetDockLayout = true;
+            }
+            if (s_statusTimer > 0.0f && !s_statusBanner.empty()) {
+                ImGui::Separator();
+                ImGui::TextColored(ImVec4(0.4f, 0.95f, 0.55f, 1.0f), "%s", s_statusBanner.c_str());
             }
 
             char perfBuf[160]{};
@@ -737,7 +907,44 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
             }
         }
 
-        if (!io.WantCaptureKeyboard) {
+        // グローバル Windows ショートカット (テキスト入力中でも有効)
+        if (io.KeyCtrl && !io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_S, false)) {
+            saveCurrentScene();
+        } else if (io.KeyCtrl && io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_S, false)) {
+            saveSceneAs();
+        } else if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_O, false)) {
+            requestOpenSceneDialog();
+        }
+
+        // エンティティ編集・Undo/Redo ショートカット (テキスト入力中は無効)
+        if (!io.WantTextInput) {
+            if (io.KeyCtrl && !io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, false)) {
+                performUndo();
+            } else if ((io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Y, false)) ||
+                       (io.KeyCtrl && io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, false))) {
+                performRedo();
+            } else if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_D, false) && g_scene.IsValid(editorState.selectedEntity)) {
+                const EntityId copyId = g_scene.DuplicateEntity(editorState.selectedEntity);
+                if (copyId != kInvalidEntity) {
+                    editorState.selectedEntity = copyId;
+                    showBanner("Duplicated Entity");
+                }
+            } else if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && g_scene.IsValid(editorState.selectedEntity)) {
+                const bool isProtected = (editorState.selectedEntity == editorState.floorId ||
+                                          editorState.selectedEntity == editorState.sunId);
+                if (!isProtected) {
+                    g_scene.DestroyEntity(editorState.selectedEntity);
+                    editorState.selectedEntity = editorState.mainObjId;
+                    showBanner("Deleted Entity");
+                }
+            } else if (!io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_F, false) && g_scene.IsValid(editorState.selectedEntity)) {
+                if (const auto* tr = g_scene.GetTransform(editorState.selectedEntity)) {
+                    editorState.cameraTarget = { tr->worldMatrix._41, tr->worldMatrix._42, tr->worldMatrix._43 };
+                }
+            }
+        }
+
+        if (!io.WantCaptureKeyboard && !io.KeyCtrl) {
             const float moveSpeed = (io.KeyShift ? 10.0f : 4.0f) * io.DeltaTime;
             XMVECTOR targetVec = XMLoadFloat3(&editorState.cameraTarget);
             if (ImGui::IsKeyDown(ImGuiKey_W)) targetVec = XMVectorAdd(targetVec, XMVectorScale(forwardVec, moveSpeed));
@@ -843,23 +1050,107 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
             }
         }
 
+        // 未保存変更の確認モーダルダイアログ
+        if (editorState.pendingDiscardAction != EditorState::PendingDiscardAction::None) {
+            ImGui::OpenPopup("Unsaved Changes");
+        }
+        if (ImGui::BeginPopupModal("Unsaved Changes", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::Text("現在のシーン '%s' に未保存の変更があります。", editorState.currentSceneName.c_str());
+            ImGui::Text("変更を保存しますか？");
+            ImGui::Separator();
+
+            auto executePending = [&]() {
+                const auto action = editorState.pendingDiscardAction;
+                editorState.pendingDiscardAction = EditorState::PendingDiscardAction::None;
+                if (action == EditorState::PendingDiscardAction::ExitApp) {
+                    DestroyWindow(hwnd);
+                } else if (action == EditorState::PendingDiscardAction::OpenSceneDialog) {
+                    openSceneDialog();
+                } else if (action == EditorState::PendingDiscardAction::OpenScenePath) {
+                    std::string err;
+                    const auto p = JsonUtil::Utf8ToPath(editorState.pendingOpenScenePath);
+                    if (SceneSerializer::LoadScene(p, g_scene, g_renderCtx, passes, editorState, err)) {
+                        editorState.modelError.clear();
+                        showBanner("Loaded: " + JsonUtil::PathToUtf8(p.filename()));
+                    } else {
+                        editorState.modelError = err;
+                    }
+                    editorState.pendingOpenScenePath.clear();
+                }
+                ImGui::CloseCurrentPopup();
+            };
+
+            if (ImGui::Button("Save", ImVec2(100, 0))) {
+                if (saveCurrentScene()) {
+                    executePending();
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Don't Save", ImVec2(100, 0))) {
+                executePending();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel", ImVec2(100, 0))) {
+                editorState.pendingDiscardAction = EditorState::PendingDiscardAction::None;
+                editorState.pendingOpenScenePath.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+
+        if (editorState.resetUndoHistory) {
+            editorState.resetUndoHistory  = false;
+            editorState.markSavedSnapshot = false;
+            undoHistory.Reset(SceneSerializer::BuildSceneJson(g_scene, g_renderCtx, passes, editorState, true));
+        } else {
+            if (!ImGuizmo::IsUsing() && !ImGui::IsAnyItemActive()) {
+                undoHistory.RecordIfChanged(SceneSerializer::BuildSceneJson(g_scene, g_renderCtx, passes, editorState, true));
+            }
+            if (editorState.markSavedSnapshot) {
+                editorState.markSavedSnapshot = false;
+                undoHistory.MarkSaved(SceneSerializer::BuildSceneJson(g_scene, g_renderCtx, passes, editorState, true));
+            }
+        }
+        editorState.isDirty = undoHistory.IsDirty();
+
+        // ウィンドウタイトルへシーン名と未保存マーク (*) を反映
+        static std::string s_lastTitle;
+        const std::string titleUtf8 = "LightingSimulation (DX11) - " +
+            (editorState.currentSceneName.empty() ? std::string("default") : editorState.currentSceneName) +
+            (editorState.isDirty ? " *" : "");
+        if (titleUtf8 != s_lastTitle) {
+            s_lastTitle = titleUtf8;
+            const std::wstring titleW = JsonUtil::Utf8ToPath(titleUtf8).wstring();
+            SetWindowTextW(hwnd, titleW.c_str());
+        }
+
         ImGui::Render();
 
         // アニメーション更新 & ライト同期
         g_scene.UpdateAnimations(io.DeltaTime);
         g_scene.SyncLightsToContext(g_renderCtx);
 
-        // パイプライン実行
-        shadowPass.Execute(g_renderCtx);
-        gbufferPass.Execute(g_renderCtx);
-        ssaoPass.Execute(g_renderCtx);
-        lightingPass.Execute(g_renderCtx);
-        ssrPass.Execute(g_renderCtx);
-        volumetricFogPass.Execute(g_renderCtx);
-        edgeRimPass.Execute(g_renderCtx);
-        bloomPass.Execute(g_renderCtx);
-        toneMapPass.Execute(g_renderCtx);
-        smaaPass.Execute(g_renderCtx);
+        // パイプライン実行 (GPU プロファイリング付き)
+        gpuProfiler.BeginFrame(g_dx11.context.Get());
+        auto runProfiledPass = [&](RenderPass& pass) {
+            gpuProfiler.BeginPass(g_dx11.context.Get(), pass.GetName());
+            pass.Execute(g_renderCtx);
+            gpuProfiler.EndPass(g_dx11.context.Get());
+        };
+        runProfiledPass(shadowPass);
+        runProfiledPass(gbufferPass);
+        runProfiledPass(ssaoPass);
+        runProfiledPass(lightingPass);
+        runProfiledPass(forwardTransparentPass);
+        runProfiledPass(ssrPass);
+        runProfiledPass(volumetricFogPass);
+        runProfiledPass(edgeRimPass);
+        runProfiledPass(bloomPass);
+        runProfiledPass(toneMapPass);
+        runProfiledPass(smaaPass);
+        gpuProfiler.EndFrame(g_dx11.context.Get());
+        g_renderCtx.gpuTimings = gpuProfiler.GetResults();
+        g_renderCtx.totalGpuMs = gpuProfiler.GetTotalGpuMs();
 
         // バックバッファへ ImGui を重ねて描画
         ID3D11RenderTargetView* rtv = g_dx11.backBufferRtv.Get();

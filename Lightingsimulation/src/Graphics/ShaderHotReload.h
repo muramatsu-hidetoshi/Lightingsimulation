@@ -22,13 +22,20 @@ public:
         const std::string& entryPoint = "PSMain"
     );
 
+    bool InitComputeShader(
+        ID3D11Device* device,
+        const std::filesystem::path& filePath,
+        const std::string& entryPoint = "CSMain"
+    );
+
     /// ファイルの更新日時を確認し、変更されていれば再コンパイルを試みる。
     /// 差し替えが行われた場合 true を返す。
     bool Update(ID3D11Device* device);
 
-    ID3D11VertexShader* GetVertexShader() const { return m_vertexShader.Get(); }
-    ID3D11PixelShader*  GetPixelShader() const { return m_pixelShader.Get(); }
-    ID3DBlob*           GetBytecode() const { return m_bytecode.Get(); }
+    ID3D11VertexShader*  GetVertexShader() const { return m_vertexShader.Get(); }
+    ID3D11PixelShader*   GetPixelShader() const { return m_pixelShader.Get(); }
+    ID3D11ComputeShader* GetComputeShader() const { return m_computeShader.Get(); }
+    ID3DBlob*            GetBytecode() const { return m_bytecode.Get(); }
 
     bool               HasError() const { return !m_lastError.empty(); }
     const std::string& GetLastError() const { return m_lastError; }
@@ -39,6 +46,7 @@ private:
     enum class Stage {
         Vertex,
         Pixel,
+        Compute,
     };
 
     bool Init(
@@ -58,7 +66,8 @@ private:
     std::string                            m_lastError;
     UINT                                   m_reloadCount = 0;
 
-    Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;
-    Microsoft::WRL::ComPtr<ID3D11PixelShader>  m_pixelShader;
-    Microsoft::WRL::ComPtr<ID3DBlob>           m_bytecode;
+    Microsoft::WRL::ComPtr<ID3D11VertexShader>  m_vertexShader;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader>   m_pixelShader;
+    Microsoft::WRL::ComPtr<ID3D11ComputeShader> m_computeShader;
+    Microsoft::WRL::ComPtr<ID3DBlob>            m_bytecode;
 };

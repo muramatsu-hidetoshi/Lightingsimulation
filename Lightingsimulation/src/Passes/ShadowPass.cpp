@@ -227,15 +227,77 @@ void ShadowPass::Execute(RenderContext& ctx) {
             XMMatrixPerspectiveFovLH(XM_PIDIV2, 1.0f, 0.1f, farZ));
     };
 
+    auto computeCascadeViewProj = [&](const XMFLOAT3& dirFloat, float splitNear, float splitFar) -> XMMATRIX {
+        const XMMATRIX invProj = XMMatrixInverse(nullptr, XMLoadFloat4x4(&ctx.proj));
+        const XMMATRIX invView = XMMatrixInverse(nullptr, XMLoadFloat4x4(&ctx.view));
+
+        static constexpr XMFLOAT2 kNdcCorners[4] = {
+            { -1.0f,  1.0f },
+            {  1.0f,  1.0f },
+            { -1.0f, -1.0f },
+            {  1.0f, -1.0f },
+        };
+        XMVECTOR cornersW[8]{};
+        XMVECTOR centerW = XMVectorZero();
+        for (int i = 0; i < 4; ++i) {
+            const XMVECTOR farClip = XMVectorSet(kNdcCorners[i].x, kNdcCorners[i].y, 1.0f, 1.0f);
+            XMVECTOR rayView = XMVector3TransformCoord(farClip, invProj);
+            const float rz = (std::max)(XMVectorGetZ(rayView), 1e-4f);
+            const XMVECTOR pNearV = XMVectorScale(rayView, splitNear / rz);
+            const XMVECTOR pFarV  = XMVectorScale(rayView, splitFar / rz);
+            cornersW[i]     = XMVector3TransformCoord(pNearV, invView);
+            cornersW[i + 4] = XMVector3TransformCoord(pFarV, invView);
+            centerW = XMVectorAdd(centerW, cornersW[i]);
+            centerW = XMVectorAdd(centerW, cornersW[i + 4]);
+        }
+        centerW = XMVectorScale(centerW, 1.0f / 8.0f);
+
+        float radius = 0.0f;
+        for (int i = 0; i < 8; ++i) {
+            const float d = XMVectorGetX(XMVector3Length(XMVectorSubtract(cornersW[i], centerW)));
+            radius = (std::max)(radius, d);
+        }
+        radius = std::ceil(radius * 16.0f) / 16.0f;
+
+        const XMVECTOR lightDir = XMVector3Normalize(XMLoadFloat3(&dirFloat));
+        XMVECTOR up = XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+        if (std::abs(XMVectorGetY(lightDir)) > 0.99f) {
+            up = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
+        }
+
+        const float texelSize = (radius * 2.0f) / static_cast<float>((std::max)(ctx.shadowMapSize, 1u));
+        const XMMATRIX rawLightView = XMMatrixLookAtLH(
+            XMVectorSubtract(centerW, XMVectorScale(lightDir, radius + 25.0f)),
+            centerW,
+            up
+        );
+        XMVECTOR centerLS = XMVector3TransformCoord(centerW, rawLightView);
+        const float snapX = std::floor(XMVectorGetX(centerLS) / texelSize) * texelSize - XMVectorGetX(centerLS);
+        const float snapY = std::floor(XMVectorGetY(centerLS) / texelSize) * texelSize - XMVectorGetY(centerLS);
+
+        const XMMATRIX lightView = XMMatrixMultiply(rawLightView, XMMatrixTranslation(snapX, snapY, 0.0f));
+        const XMMATRIX lightProj = XMMatrixOrthographicOffCenterLH(
+            -radius, radius, -radius, radius, 0.1f, radius * 2.0f + 50.0f
+        );
+        return XMMatrixMultiply(lightView, lightProj);
+    };
+
     bool renderedAny = false;
     for (const LightData& light : ctx.lights) {
         if (light.shadowIndex < 0 || static_cast<size_t>(light.shadowIndex) >= RenderContext::kMaxShadowMaps) {
             continue;
         }
-        const UINT baseSlot = static_cast<UINT>(light.shadowIndex);
-        const bool isOmni   = (light.type == static_cast<uint32_t>(LightType::Point) ||
-                               light.type == static_cast<uint32_t>(LightType::AreaSphere));
-        const UINT faceCount = isOmni ? 6u : 1u;
+        const UINT baseSlot  = static_cast<UINT>(light.shadowIndex);
+        const bool isOmni    = (light.type == static_cast<uint32_t>(LightType::Point) ||
+                                light.type == static_cast<uint32_t>(LightType::AreaSphere));
+        const bool isMainCsm = (light.type == static_cast<uint32_t>(LightType::Directional) &&
+                                ctx.sunShadowIndex == static_cast<int>(baseSlot) &&
+                                ctx.sunCascadeCount > 1);
+        const UINT faceCount = isOmni ? 6u : (isMainCsm ? static_cast<UINT>(ctx.sunCascadeCount) : 1u);
+
+        if (isMainCsm) {
+            XMStoreFloat4x4(&ctx.lightViewProj, computeDirViewProj(light.direction));
+        }
 
         for (UINT face = 0; face < faceCount; ++face) {
             const UINT slot = baseSlot + face;
@@ -247,13 +309,19 @@ void ShadowPass::Execute(RenderContext& ctx) {
                 continue;
             }
 
-            const XMMATRIX lightVp = isOmni
-                ? computePointFaceViewProj(light, face)
-                : ((light.type == static_cast<uint32_t>(LightType::Directional))
-                    ? computeDirViewProj(light.direction)
-                    : computeSpotViewProj(light));
+            XMMATRIX lightVp{};
+            if (isOmni) {
+                lightVp = computePointFaceViewProj(light, face);
+            } else if (isMainCsm) {
+                lightVp = computeCascadeViewProj(light.direction, ctx.csmSplits[face], ctx.csmSplits[face + 1]);
+            } else if (light.type == static_cast<uint32_t>(LightType::Directional)) {
+                lightVp = computeDirViewProj(light.direction);
+            } else {
+                lightVp = computeSpotViewProj(light);
+            }
+
             XMStoreFloat4x4(&ctx.shadowViewProjs[slot], lightVp);
-            if (ctx.sunShadowIndex == static_cast<int>(slot) || (!renderedAny && slot == 0)) {
+            if (!isMainCsm && (ctx.sunShadowIndex == static_cast<int>(slot) || (!renderedAny && slot == 0))) {
                 XMStoreFloat4x4(&ctx.lightViewProj, lightVp);
             }
 

@@ -75,6 +75,8 @@ nlohmann::json Material::ToJson() const {
         { "baseColor",           baseColor },
         { "metallic",            metallic },
         { "roughness",           roughness },
+        { "transparent",         transparent },
+        { "opacity",             opacity },
         { "uvScale",             uvScale },
         { "uvOffset",            uvOffset },
         { "clayBaseColor",       clayBaseColor },
@@ -109,6 +111,8 @@ void Material::FromJson(const nlohmann::json& j, AssetDatabase* assetDb) {
     baseColor           = JsonUtil::GetOr<DirectX::XMFLOAT3>(j, "baseColor", baseColor);
     metallic            = JsonUtil::GetOr<float>(j, "metallic", metallic);
     roughness           = JsonUtil::GetOr<float>(j, "roughness", roughness);
+    transparent         = JsonUtil::GetOr<bool>(j, "transparent", transparent);
+    opacity             = JsonUtil::GetOr<float>(j, "opacity", opacity);
     uvScale             = JsonUtil::GetOr<DirectX::XMFLOAT2>(j, "uvScale", uvScale);
     uvOffset            = JsonUtil::GetOr<DirectX::XMFLOAT2>(j, "uvOffset", uvOffset);
     clayBaseColor       = JsonUtil::GetOr<DirectX::XMFLOAT3>(j, "clayBaseColor", clayBaseColor);

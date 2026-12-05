@@ -34,6 +34,14 @@ bool ShaderHotReload::InitPixelShader(
     return Init(device, Stage::Pixel, filePath, entryPoint);
 }
 
+bool ShaderHotReload::InitComputeShader(
+    ID3D11Device* device,
+    const std::filesystem::path& filePath,
+    const std::string& entryPoint
+) {
+    return Init(device, Stage::Compute, filePath, entryPoint);
+}
+
 bool ShaderHotReload::Init(
     ID3D11Device* device,
     Stage stage,
@@ -76,7 +84,12 @@ bool ShaderHotReload::CompileAndSwap(ID3D11Device* device) {
     flags |= D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION;
 #endif
 
-    const char* target = (m_stage == Stage::Vertex) ? "vs_5_0" : "ps_5_0";
+    const char* target = "ps_5_0";
+    if (m_stage == Stage::Vertex) {
+        target = "vs_5_0";
+    } else if (m_stage == Stage::Compute) {
+        target = "cs_5_0";
+    }
 
     Microsoft::WRL::ComPtr<ID3DBlob> blob;
     Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
@@ -113,7 +126,7 @@ bool ShaderHotReload::CompileAndSwap(ID3D11Device* device) {
         }
         m_vertexShader = newVs;
         m_bytecode     = blob;
-    } else {
+    } else if (m_stage == Stage::Pixel) {
         Microsoft::WRL::ComPtr<ID3D11PixelShader> newPs;
         hr = device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &newPs);
         if (FAILED(hr)) {
@@ -122,6 +135,15 @@ bool ShaderHotReload::CompileAndSwap(ID3D11Device* device) {
         }
         m_pixelShader = newPs;
         m_bytecode    = blob;
+    } else {
+        Microsoft::WRL::ComPtr<ID3D11ComputeShader> newCs;
+        hr = device->CreateComputeShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &newCs);
+        if (FAILED(hr)) {
+            m_lastError = "CreateComputeShader failed.";
+            return false;
+        }
+        m_computeShader = newCs;
+        m_bytecode      = blob;
     }
 
     m_lastError.clear();

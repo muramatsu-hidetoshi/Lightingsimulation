@@ -170,6 +170,7 @@
     <ClCompile Include="src\Passes\GBufferPass.cpp" />
     <ClCompile Include="src\Passes\SSAOPass.cpp" />
     <ClCompile Include="src\Passes\LightingPass.cpp" />
+    <ClCompile Include="src\Passes\ForwardTransparentPass.cpp" />
     <ClCompile Include="src\Passes\SSRPass.cpp" />
     <ClCompile Include="src\Passes\EdgeRimPass.cpp" />
     <ClCompile Include="src\Passes\BloomPass.cpp" />
@@ -196,8 +197,11 @@
     <ClInclude Include="src\Core\JsonUtil.h" />
     <ClInclude Include="src\Core\PresetManager.h" />
     <ClInclude Include="src\Core\SceneSerializer.h" />
+    <ClInclude Include="src\Core\UndoHistory.h" />
     <ClInclude Include="src\Graphics\AnimationData.h" />
     <ClInclude Include="src\Graphics\Dx11Helpers.h" />
+    <ClInclude Include="src\Graphics\Frustum.h" />
+    <ClInclude Include="src\Graphics\GpuProfiler.h" />
     <ClInclude Include="src\Graphics\Material.h" />
     <ClInclude Include="src\Graphics\RenderTarget.h" />
     <ClInclude Include="src\Graphics\ShaderHotReload.h" />
@@ -211,6 +215,7 @@
     <ClInclude Include="src\Passes\GBufferPass.h" />
     <ClInclude Include="src\Passes\SSAOPass.h" />
     <ClInclude Include="src\Passes\LightingPass.h" />
+    <ClInclude Include="src\Passes\ForwardTransparentPass.h" />
     <ClInclude Include="src\Passes\SSRPass.h" />
     <ClInclude Include="src\Passes\EdgeRimPass.h" />
     <ClInclude Include="src\Passes\BloomPass.h" />
@@ -244,6 +249,8 @@
     <None Include="shaders\VolumetricFog.hlsl" />
     <None Include="shaders\ToneMap.hlsl" />
     <None Include="shaders\SMAA.hlsl" />
+    <None Include="shaders\ClusterCull.hlsl" />
+    <None Include="shaders\ForwardTransparent.hlsl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -51,7 +51,7 @@ struct MaterialInstanceData {
 
 cbuffer LightingCB : register(b0) {
     float4x4 gInvViewProj;
-    float4x4 gShadowViewProjs[16];
+    float4x4 gShadowViewProjs[20];
     float3   gCameraPos;
     uint     gLightCount;
     float    gShadowBias;
@@ -76,7 +76,13 @@ cbuffer LightingCB : register(b0) {
     float4x4 gView;
     float    gTime;
     float    gIblRotation;
-    float2   gPadEnd;
+    float    gNearZ;
+    float    gFarZ;
+    int      gClusteredEnabled;
+    int      gClusterHeatmap;
+    int      gSunShadowIndex;
+    int      gCsmVisualize;
+    float4   gCsmSplits; // xyz: split far, w: cascadeCount
 
     float4   gLayerScale[8]; // x: directScale, y: iblScale, z: shadowStrength, w: pitchScale
     float4   gLayerTint[8];  // xyz: tintColor
@@ -99,6 +105,8 @@ Texture2D<float4>                      gCookie1         : register(t13);
 Texture2D<float4>                      gCookie2         : register(t14);
 Texture2D<float4>                      gCookie3         : register(t15);
 Texture2D<float2>                      gToonRamp        : register(t16);
+StructuredBuffer<uint2>                gClusterGrid     : register(t17);
+StructuredBuffer<uint>                 gLightIndexList  : register(t18);
 
 SamplerComparisonState gShadowSampler : register(s0);
 SamplerState           gLinearClamp   : register(s1);
@@ -157,55 +165,60 @@ float3 AdjustSaturation(float3 color, float saturation) {
 }
 
 float3 EvaluateCookie(int cookieIdx, float2 uv) {
-    if (cookieIdx == 0) return gCookie0.SampleLevel(gLinearClamp, uv, 0).rgb;
-    if (cookieIdx == 1) return gCookie1.SampleLevel(gLinearClamp, uv, 0).rgb;
-    if (cookieIdx == 2) return gCookie2.SampleLevel(gLinearClamp, uv, 0).rgb;
-    if (cookieIdx == 3) return gCookie3.SampleLevel(gLinearClamp, uv, 0).rgb;
-
-    // 内蔵プロシージャルパターン (-2: 格子窓, -3: ステンドグラス, -4: 円形ゴボ)
-    if (cookieIdx == -2) {
+    float3 result = float3(1.0, 1.0, 1.0);
+    if (cookieIdx == 0) {
+        result = gCookie0.SampleLevel(gLinearClamp, uv, 0).rgb;
+    } else if (cookieIdx == 1) {
+        result = gCookie1.SampleLevel(gLinearClamp, uv, 0).rgb;
+    } else if (cookieIdx == 2) {
+        result = gCookie2.SampleLevel(gLinearClamp, uv, 0).rgb;
+    } else if (cookieIdx == 3) {
+        result = gCookie3.SampleLevel(gLinearClamp, uv, 0).rgb;
+    } else if (cookieIdx == -2) {
+        // 格子窓
         float2 g = abs(frac(uv * 4.0) - 0.5);
         float frame = step(0.08, g.x) * step(0.08, g.y);
-        return float3(frame, frame, frame);
-    }
-    if (cookieIdx == -3) {
+        result = float3(frame, frame, frame);
+    } else if (cookieIdx == -3) {
+        // ステンドグラス
         float2 cell = floor(uv * 5.0);
         float2 f = abs(frac(uv * 5.0) - 0.5);
         float border = smoothstep(0.40, 0.46, max(f.x, f.y));
         float h = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
         float3 glass = (h < 0.33) ? float3(1.0, 0.25, 0.30) : ((h < 0.66) ? float3(0.25, 0.75, 1.0) : float3(1.0, 0.85, 0.25));
-        return lerp(glass, float3(0.05, 0.05, 0.05), border);
-    }
-    if (cookieIdx == -4) {
+        result = lerp(glass, float3(0.05, 0.05, 0.05), border);
+    } else if (cookieIdx == -4) {
+        // 円形ゴボ
         float2 c = frac(uv * 5.0) - 0.5;
         float dotMask = 1.0 - smoothstep(0.22, 0.28, length(c));
-        return float3(dotMask, dotMask, dotMask);
+        result = float3(dotMask, dotMask, dotMask);
     }
-    return float3(1.0, 1.0, 1.0);
+    return result;
 }
 
 float EvaluateIESProfile(int profileIdx, float theta, float phi) {
     float t = saturate(theta / (PI * 0.55));
+    float result = 1.0;
     if (profileIdx >= 0) {
-        return gCookie0.SampleLevel(gLinearClamp, float2(t, 0.5), 0).r;
-    }
-    if (profileIdx == -3) {
+        result = gCookie0.SampleLevel(gLinearClamp, float2(t, 0.5), 0).r;
+    } else if (profileIdx == -3) {
         // Batwing 街灯: 斜め 40 度付近にピーク
         float lobe1 = exp(-pow((t - 0.55) * 4.5, 2.0));
         float center = 0.25 * exp(-t * t * 6.0);
-        return saturate((lobe1 + center) * (1.0 - smoothstep(0.85, 1.0, t)));
-    }
-    if (profileIdx == -4) {
+        result = saturate((lobe1 + center) * (1.0 - smoothstep(0.85, 1.0, t)));
+    } else if (profileIdx == -4) {
         // Starburst / Clover: 6 枚花びら光条
         float petals = 0.6 + 0.4 * cos(phi * 6.0);
         float beam   = exp(-t * t * 3.5) + 0.45 * exp(-pow((t - 0.55) * 6.0, 2.0));
-        return saturate(beam * petals * (1.0 - smoothstep(0.85, 1.0, t)));
+        result = saturate(beam * petals * (1.0 - smoothstep(0.85, 1.0, t)));
+    } else {
+        // -2 (デフォルト): Three-Lobe Downlight (中心ビーム + 二重輪)
+        float core  = exp(-t * t * 14.0);
+        float ring1 = 0.55 * exp(-pow((t - 0.42) * 9.0, 2.0));
+        float ring2 = 0.35 * exp(-pow((t - 0.72) * 10.0, 2.0));
+        result = saturate((core + ring1 + ring2) * (1.0 - smoothstep(0.88, 1.0, t)));
     }
-    // -2 (デフォルト): Three-Lobe Downlight (中心ビーム + 二重輪)
-    float core  = exp(-t * t * 14.0);
-    float ring1 = 0.55 * exp(-pow((t - 0.42) * 9.0, 2.0));
-    float ring2 = 0.35 * exp(-pow((t - 0.72) * 10.0, 2.0));
-    return saturate((core + ring1 + ring2) * (1.0 - smoothstep(0.88, 1.0, t)));
+    return result;
 }
 
 int SelectPointShadowFace(float3 dir) {
@@ -219,8 +232,15 @@ int SelectPointShadowFace(float3 dir) {
     return (dir.z >= 0.0) ? 4 : 5;
 }
 
+int SelectSunCascade(float3 worldPos) {
+    float viewZ = mul(gView, float4(worldPos, 1.0)).z;
+    if (viewZ < gCsmSplits.x) return 0;
+    if (viewZ < gCsmSplits.y) return 1;
+    return 2;
+}
+
 float ComputeShadowFactor(float3 worldPos, float3 N, int shadowIndex, uint lightType, float3 lightPos) {
-    if (gShadowEnabled == 0 || shadowIndex < 0 || shadowIndex >= 16) {
+    if (gShadowEnabled == 0 || shadowIndex < 0 || shadowIndex >= 20) {
         return 1.0;
     }
 
@@ -228,8 +248,10 @@ float ComputeShadowFactor(float3 worldPos, float3 N, int shadowIndex, uint light
     int    sliceIdx  = shadowIndex;
     if (lightType == 1u || lightType == 8u) {
         sliceIdx += SelectPointShadowFace(biasedPos - lightPos);
+    } else if (lightType == 0u && shadowIndex == gSunShadowIndex && gCsmSplits.w > 1.5) {
+        sliceIdx += SelectSunCascade(worldPos);
     }
-    if (sliceIdx < 0 || sliceIdx >= 16) {
+    if (sliceIdx < 0 || sliceIdx >= 20) {
         return 1.0;
     }
 
@@ -353,7 +375,22 @@ float4 PSMain(VSOutput input) : SV_Target0 {
 
     float3 R = reflect(-V, N);
     float3 directTotal = float3(0.0, 0.0, 0.0);
-    for (uint i = 0; i < gLightCount; ++i) {
+
+    uint clusterOffset = 0u;
+    uint loopCount     = gLightCount;
+    if (gClusteredEnabled != 0) {
+        float viewZ = clamp(mul(gView, float4(worldPos, 1.0)).z, gNearZ, gFarZ);
+        uint  cx    = min((uint)(input.uv.x * 16.0), 15u);
+        uint  cy    = min((uint)(input.uv.y * 9.0), 8u);
+        uint  cz    = min((uint)(log(viewZ / gNearZ) / log(gFarZ / gNearZ) * 24.0), 23u);
+        uint  cIdx  = (cz * 9u + cy) * 16u + cx;
+        uint2 grid  = gClusterGrid[cIdx];
+        clusterOffset = grid.x;
+        loopCount     = grid.y;
+    }
+
+    for (uint k = 0; k < loopCount; ++k) {
+        uint      i     = (gClusteredEnabled != 0) ? gLightIndexList[clusterOffset + k] : k;
         LightData light = gLights[i];
         if (light.intensity <= 0.0) {
             continue;
@@ -468,7 +505,7 @@ float4 PSMain(VSOutput input) : SV_Target0 {
                 }
             }
             L_spec = normalize(specPt - worldPos);
-            specRoughness = saturate(roughness + rad * 0.35 / max(dist, 0.4));
+            specRoughness = saturate(roughness + rad * 0.22 / max(dist, 0.35));
 
             if (light.cookieIndex != -1) {
                 float2 specUv = sp2d / (2.0 * rad) + 0.5;
@@ -483,17 +520,18 @@ float4 PSMain(VSOutput input) : SV_Target0 {
             float3 toLight  = light.position - worldPos;
             float  distSq   = dot(toLight, toLight);
             float  dist     = sqrt(max(distSq, 1e-6));
+            float  effDist  = max(dist - rad * 0.5, 0.05);
             L = toLight / dist;
 
             float ratio  = saturate(dist / max(light.range, 0.01));
             float window = pow(saturate(1.0 - pow(ratio, 4.0)), 2.0);
-            attenuation  = window / (distSq + 1.0);
+            attenuation  = window / (effDist * effDist + 1.0);
 
             float3 centerToRay = dot(toLight, R) * R - toLight;
             float  cLen        = length(centerToRay);
             float3 closestPt   = light.position + centerToRay * min(1.0, rad / max(cLen, 1e-5));
             L_spec        = normalize(closestPt - worldPos);
-            specRoughness = saturate(roughness + rad * 0.5 / max(dist, 0.25));
+            specRoughness = saturate(roughness + rad * 0.35 / max(dist, 0.3));
         } else if (light.type == 9u) {
             // 9: AreaRing (リングライト / 天使の輪・ドーナツクランプ)
             float3 lDir   = normalize(light.direction);
@@ -534,7 +572,7 @@ float4 PSMain(VSOutput input) : SV_Target0 {
                 }
             }
             L_spec = normalize(specPt - worldPos);
-            specRoughness = saturate(roughness + (outerR - innerR) * 0.25 / max(dist, 0.3));
+            specRoughness = saturate(roughness + (outerR - innerR) * 0.15 / max(dist, 0.35));
         } else if (light.type == 10u) {
             // 10: IES Light (実在照明プロファイル配光)
             float3 toLight = light.position - worldPos;
@@ -753,6 +791,28 @@ float4 PSMain(VSOutput input) : SV_Target0 {
         // パキッとしたアニメ/コミック色のベースに点と線のインクを合成
         float inkFactor = saturate(max(dotMask * 0.85, hatchMask));
         finalColor = lerp(finalColor, matData.comicInkColor, inkFactor);
+    }
+
+    if (gClusteredEnabled != 0 && gClusterHeatmap != 0) {
+        float t = saturate(float(loopCount) / 16.0);
+        float3 heatColor = (t < 0.25)
+            ? lerp(float3(0.05, 0.08, 0.35), float3(0.0, 0.75, 1.0), t / 0.25)
+            : ((t < 0.5)
+                ? lerp(float3(0.0, 0.75, 1.0), float3(0.15, 0.95, 0.25), (t - 0.25) / 0.25)
+                : ((t < 0.75)
+                    ? lerp(float3(0.15, 0.95, 0.25), float3(1.0, 0.85, 0.0), (t - 0.5) / 0.25)
+                    : lerp(float3(1.0, 0.85, 0.0), float3(1.0, 0.1, 0.05), (t - 0.75) / 0.25)));
+        if (loopCount == 0u) {
+            heatColor = float3(0.02, 0.02, 0.08);
+        }
+        finalColor = lerp(finalColor, heatColor, 0.55);
+    }
+
+    if (gCsmVisualize != 0 && gSunShadowIndex >= 0 && gCsmSplits.w > 1.5) {
+        int cas = SelectSunCascade(worldPos);
+        float3 casCol = (cas == 0) ? float3(0.2, 0.9, 0.3)
+                      : ((cas == 1) ? float3(0.95, 0.85, 0.2) : float3(0.95, 0.25, 0.2));
+        finalColor = lerp(finalColor, casCol, 0.3);
     }
 
     return float4(finalColor, 1.0);

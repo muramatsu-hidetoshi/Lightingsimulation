@@ -8,7 +8,9 @@ using namespace DirectX;
 
 bool LightingPass::Initialize(ID3D11Device* device, ID3D11DeviceContext* context) {
     if (!m_vs.InitVertexShader(device, "shaders/Lighting.hlsl", "VSMain") ||
-        !m_ps.InitPixelShader(device, "shaders/Lighting.hlsl", "PSMain")) {
+        !m_ps.InitPixelShader(device, "shaders/Lighting.hlsl", "PSMain") ||
+        !m_csBuildClusters.InitComputeShader(device, "shaders/ClusterCull.hlsl", "CSBuildClusters") ||
+        !m_csCullLights.InitComputeShader(device, "shaders/ClusterCull.hlsl", "CSCullLights")) {
         return false;
     }
 
@@ -16,7 +18,8 @@ bool LightingPass::Initialize(ID3D11Device* device, ID3D11DeviceContext* context
         return false;
     }
 
-    if (!Dx11Helpers::CreateDynamicConstantBuffer<LightingCB>(device, m_constantBuffer)) {
+    if (!Dx11Helpers::CreateDynamicConstantBuffer<LightingCB>(device, m_constantBuffer) ||
+        !Dx11Helpers::CreateDynamicConstantBuffer<ClusterCB>(device, m_clusterCB)) {
         return false;
     }
 
@@ -46,6 +49,47 @@ bool LightingPass::Initialize(ID3D11Device* device, ID3D11DeviceContext* context
 
     if (!createStructuredBuffer(sizeof(LightData), kMaxLights, m_lightBuffer, m_lightBufferSrv) ||
         !createStructuredBuffer(sizeof(MaterialInstanceData), kMaxMaterialInstances, m_materialBuffer, m_materialBufferSrv)) {
+        return false;
+    }
+
+    auto createRwStructuredBuffer = [&](
+        UINT stride,
+        UINT count,
+        Microsoft::WRL::ComPtr<ID3D11Buffer>& outBuf,
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>* outSrv,
+        Microsoft::WRL::ComPtr<ID3D11UnorderedAccessView>& outUav
+    ) -> bool {
+        D3D11_BUFFER_DESC desc{};
+        desc.ByteWidth           = stride * count;
+        desc.Usage               = D3D11_USAGE_DEFAULT;
+        desc.BindFlags           = D3D11_BIND_UNORDERED_ACCESS | (outSrv ? D3D11_BIND_SHADER_RESOURCE : 0u);
+        desc.MiscFlags           = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+        desc.StructureByteStride = stride;
+        if (FAILED(device->CreateBuffer(&desc, nullptr, &outBuf))) {
+            return false;
+        }
+        if (outSrv) {
+            D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc{};
+            srvDesc.Format              = DXGI_FORMAT_UNKNOWN;
+            srvDesc.ViewDimension       = D3D11_SRV_DIMENSION_BUFFER;
+            srvDesc.Buffer.FirstElement = 0;
+            srvDesc.Buffer.NumElements  = count;
+            if (FAILED(device->CreateShaderResourceView(outBuf.Get(), &srvDesc, outSrv->GetAddressOf()))) {
+                return false;
+            }
+        }
+        D3D11_UNORDERED_ACCESS_VIEW_DESC uavDesc{};
+        uavDesc.Format              = DXGI_FORMAT_UNKNOWN;
+        uavDesc.ViewDimension       = D3D11_UAV_DIMENSION_BUFFER;
+        uavDesc.Buffer.FirstElement = 0;
+        uavDesc.Buffer.NumElements  = count;
+        return SUCCEEDED(device->CreateUnorderedAccessView(outBuf.Get(), &uavDesc, &outUav));
+    };
+
+    if (!createRwStructuredBuffer(sizeof(XMFLOAT4) * 2, kTotalClusters, m_clusterAabbBuf, nullptr, m_clusterAabbUav) ||
+        !createRwStructuredBuffer(sizeof(UINT) * 2, kTotalClusters, m_clusterGridBuf, &m_clusterGridSrv, m_clusterGridUav) ||
+        !createRwStructuredBuffer(sizeof(UINT), kMaxClusterLightIndices, m_clusterIndicesBuf, &m_clusterIndicesSrv, m_clusterIndicesUav) ||
+        !createRwStructuredBuffer(sizeof(UINT), 1, m_clusterCounterBuf, nullptr, m_clusterCounterUav)) {
         return false;
     }
 
@@ -108,6 +152,8 @@ bool LightingPass::Initialize(ID3D11Device* device, ID3D11DeviceContext* context
 void LightingPass::UpdateShaders(ID3D11Device* device) {
     m_vs.Update(device);
     m_ps.Update(device);
+    m_csBuildClusters.Update(device);
+    m_csCullLights.Update(device);
 }
 
 void LightingPass::Execute(RenderContext& ctx) {
@@ -134,6 +180,49 @@ void LightingPass::Execute(RenderContext& ctx) {
             context->Unmap(m_materialBuffer.Get(), 0);
         }
     }
+
+    if (ctx.clusteredShadingEnabled && m_csBuildClusters.GetComputeShader() && m_csCullLights.GetComputeShader()) {
+        const UINT zero = 0u;
+        context->UpdateSubresource(m_clusterCounterBuf.Get(), 0, nullptr, &zero, 0, 0);
+
+        ClusterCB ccb{};
+        ccb.view       = ctx.view;
+        XMStoreFloat4x4(&ccb.invProj, XMMatrixInverse(nullptr, XMLoadFloat4x4(&ctx.proj)));
+        ccb.nearZ      = ctx.nearZ;
+        ccb.farZ       = ctx.farZ;
+        ccb.lightCount = lightCount;
+        Dx11Helpers::UpdateConstantBuffer(context, m_clusterCB.Get(), ccb);
+
+        ID3D11Buffer* csCb = m_clusterCB.Get();
+        context->CSSetConstantBuffers(0, 1, &csCb);
+
+        ID3D11UnorderedAccessView* uavs[4] = {
+            m_clusterAabbUav.Get(),
+            m_clusterGridUav.Get(),
+            m_clusterIndicesUav.Get(),
+            m_clusterCounterUav.Get(),
+        };
+        context->CSSetUnorderedAccessViews(0, 4, uavs, nullptr);
+
+        context->CSSetShader(m_csBuildClusters.GetComputeShader(), nullptr, 0);
+        context->Dispatch(1, 1, kClusterZ);
+
+        ID3D11ShaderResourceView* csSrv = m_lightBufferSrv.Get();
+        context->CSSetShaderResources(0, 1, &csSrv);
+        context->CSSetShader(m_csCullLights.GetComputeShader(), nullptr, 0);
+        context->Dispatch((kTotalClusters + 63u) / 64u, 1, 1);
+
+        ID3D11UnorderedAccessView* nullUavs[4]{};
+        ID3D11ShaderResourceView*  nullSrv = nullptr;
+        context->CSSetUnorderedAccessViews(0, 4, nullUavs, nullptr);
+        context->CSSetShaderResources(0, 1, &nullSrv);
+        context->CSSetShader(nullptr, nullptr, 0);
+    }
+
+    ctx.iblIrradianceSrv = m_ibl.GetIrradianceSrv();
+    ctx.iblPrefilterSrv  = m_ibl.GetPrefilterSrv();
+    ctx.iblBrdfLutSrv    = m_ibl.GetBrdfLutSrv();
+    ctx.lightBufferSrv   = m_lightBufferSrv.Get();
 
     ctx.hdrAIsCurrent = true;
     ID3D11RenderTargetView* rtv = ctx.GetCurrentHDR().GetRtv();
@@ -185,9 +274,16 @@ void LightingPass::Execute(RenderContext& ctx) {
         }
     }
 
-    cb.view        = ctx.view;
-    cb.time        = ctx.time;
-    cb.iblRotation = ctx.iblRotation;
+    cb.view             = ctx.view;
+    cb.time             = ctx.time;
+    cb.iblRotation      = ctx.iblRotation;
+    cb.nearZ            = ctx.nearZ;
+    cb.farZ             = ctx.farZ;
+    cb.clusteredEnabled = ctx.clusteredShadingEnabled ? 1 : 0;
+    cb.clusterHeatmap   = ctx.clusterHeatmap ? 1 : 0;
+    cb.sunShadowIndex   = ctx.sunShadowIndex;
+    cb.csmVisualize     = ctx.csmVisualize ? 1 : 0;
+    cb.csmSplits        = { ctx.csmSplits[1], ctx.csmSplits[2], ctx.csmSplits[3], static_cast<float>(ctx.sunCascadeCount) };
     for (size_t i = 0; i < RenderContext::kMaxLightingLayers; ++i) {
         const auto& lc = ctx.lightingLayers[i];
         cb.layerScale[i] = { lc.directScale, lc.iblScale, lc.shadowStrength, lc.pitchScale };
@@ -198,7 +294,7 @@ void LightingPass::Execute(RenderContext& ctx) {
     ID3D11Buffer* psCB = m_constantBuffer.Get();
     context->PSSetConstantBuffers(0, 1, &psCB);
 
-    ID3D11ShaderResourceView* srvs[17] = {
+    ID3D11ShaderResourceView* srvs[19] = {
         ctx.rt0AlbedoMetallic.GetSrv(),
         ctx.rt1NormalRoughness.GetSrv(),
         ctx.rt2Ids.GetSrv(),
@@ -216,8 +312,10 @@ void LightingPass::Execute(RenderContext& ctx) {
         (ctx.cookieSrvs.size() > 2) ? ctx.cookieSrvs[2] : nullptr,
         (ctx.cookieSrvs.size() > 3) ? ctx.cookieSrvs[3] : nullptr,
         m_toonRampSrv.Get(),
+        m_clusterGridSrv.Get(),
+        m_clusterIndicesSrv.Get(),
     };
-    context->PSSetShaderResources(0, 17, srvs);
+    context->PSSetShaderResources(0, 19, srvs);
 
     ID3D11SamplerState* samplers[2] = { m_shadowSampler.Get(), m_linearClampSampler.Get() };
     context->PSSetSamplers(0, 2, samplers);

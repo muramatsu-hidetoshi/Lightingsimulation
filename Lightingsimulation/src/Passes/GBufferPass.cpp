@@ -259,6 +259,9 @@ void GBufferPass::Execute(RenderContext& ctx) {
             mesh->BindBuffers(context);
             for (const SubMesh& sub : subMeshes) {
                 const Material*      slotMat = resolveSlotMaterial(sub.materialIndex);
+                if (slotMat && slotMat->transparent) {
+                    continue;
+                }
                 const ModelMaterial* modelMat = (sub.materialIndex < materials.size()) ? &materials[sub.materialIndex] : nullptr;
 
                 const UINT effectiveMatId = slotMat ? static_cast<UINT>(slotMat->shadingModel) : materialId;
@@ -320,6 +323,9 @@ void GBufferPass::Execute(RenderContext& ctx) {
             }
         } else {
             const Material* slotMat = resolveSlotMaterial(0);
+            if (slotMat && slotMat->transparent) {
+                return;
+            }
             const UINT effectiveMatId = slotMat ? static_cast<UINT>(slotMat->shadingModel) : materialId;
             const XMFLOAT3 finalAlbedo = slotMat
                 ? XMFLOAT3(slotMat->baseColor.x * albedo.x, slotMat->baseColor.y * albedo.y, slotMat->baseColor.z * albedo.z)

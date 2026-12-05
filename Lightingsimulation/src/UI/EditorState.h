@@ -15,6 +15,7 @@ class ShadowPass;
 class GBufferPass;
 class SSAOPass;
 class LightingPass;
+class ForwardTransparentPass;
 class SSRPass;
 class VolumetricFogPass;
 class EdgeRimPass;
@@ -73,6 +74,18 @@ struct EditorState {
     std::string              currentSceneGuid;
     std::string              currentScenePath;
     std::string              currentSceneName = "default";
+    bool                     resetUndoHistory = false;
+    bool                     markSavedSnapshot = false;
+    bool                     isDirty = false;
+
+    enum class PendingDiscardAction {
+        None = 0,
+        ExitApp,
+        OpenSceneDialog,
+        OpenScenePath,
+    };
+    PendingDiscardAction     pendingDiscardAction = PendingDiscardAction::None;
+    std::string              pendingOpenScenePath;
 };
 
 /// パス一覧への参照まとめ（ControlPanel 用）。
@@ -80,8 +93,9 @@ struct PipelinePasses {
     ShadowPass*   shadow   = nullptr;
     GBufferPass*  gbuffer  = nullptr;
     SSAOPass*     ssao     = nullptr;
-    LightingPass* lighting = nullptr;
-    SSRPass*           ssr           = nullptr;
+    LightingPass*           lighting           = nullptr;
+    ForwardTransparentPass* forwardTransparent = nullptr;
+    SSRPass*                ssr                = nullptr;
     VolumetricFogPass* volumetricFog = nullptr;
     EdgeRimPass*       edgeRim       = nullptr;
     BloomPass*    bloom    = nullptr;

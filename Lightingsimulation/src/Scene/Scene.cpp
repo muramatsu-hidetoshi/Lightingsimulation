@@ -429,8 +429,9 @@ bool Scene::IsActiveInHierarchy(EntityId id) const {
 void Scene::SyncLightsToContext(RenderContext& ctx) const {
     ctx.lights.clear();
     ctx.cookieSrvs.clear();
-    ctx.sunShadowIndex = -1;
-    bool foundMainDir  = false;
+    ctx.sunShadowIndex  = -1;
+    ctx.sunCascadeCount = 1;
+    bool foundMainDir   = false;
     int  nextShadowSlot = 0;
 
     for (EntityId id : m_entities) {
@@ -460,13 +461,18 @@ void Scene::SyncLightsToContext(RenderContext& ctx) const {
         ld.innerCos     = std::cos(XMConvertToRadians(lc->innerDeg));
         ld.outerCos     = std::cos(XMConvertToRadians((std::max)(lc->outerDeg, lc->innerDeg + 0.5f)));
 
+        const bool isMainSunCandidate = (!foundMainDir && lc->type == LightType::Directional && lc->shadowIndex >= 0);
         const bool isOmniShadow =
             (lc->type == LightType::Point || lc->type == LightType::AreaSphere);
         const bool supportsShadow =
             (isOmniShadow || lc->type == LightType::Directional || lc->type == LightType::Spot ||
              lc->type == LightType::Projector || lc->type == LightType::IES ||
              lc->type == LightType::AreaRect  || lc->type == LightType::AreaDisk);
-        const int neededSlices = isOmniShadow ? 6 : 1;
+        int neededSlices = isOmniShadow ? 6 : 1;
+        if (isMainSunCandidate && ctx.csmEnabled &&
+            nextShadowSlot + RenderContext::kCsmCascadeCount <= static_cast<int>(RenderContext::kMaxShadowMaps)) {
+            neededSlices = RenderContext::kCsmCascadeCount;
+        }
         if (lc->shadowIndex >= 0 && supportsShadow &&
             nextShadowSlot + neededSlices <= static_cast<int>(RenderContext::kMaxShadowMaps)) {
             ld.shadowIndex = nextShadowSlot;
@@ -497,9 +503,10 @@ void Scene::SyncLightsToContext(RenderContext& ctx) const {
         }
 
         if (!foundMainDir && lc->type == LightType::Directional && ld.shadowIndex >= 0) {
-            ctx.lightDir       = ld.direction;
-            ctx.sunShadowIndex = ld.shadowIndex;
-            foundMainDir       = true;
+            ctx.lightDir        = ld.direction;
+            ctx.sunShadowIndex  = ld.shadowIndex;
+            ctx.sunCascadeCount = neededSlices;
+            foundMainDir        = true;
         }
         ctx.lights.push_back(ld);
     }

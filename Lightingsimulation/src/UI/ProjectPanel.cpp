@@ -225,23 +225,27 @@ void ProjectPanel::Draw(
     }
     ImGui::SameLine();
     if (ImGui::Button("Load Scene...")) {
-        wchar_t fileBuf[MAX_PATH] = {};
-        const auto scenesDir = state.assetDb->GetAssetsRoot() / "Scenes";
-        const std::wstring initDir = scenesDir.wstring();
-        OPENFILENAMEW ofn{};
-        ofn.lStructSize     = sizeof(ofn);
-        ofn.hwndOwner       = state.hwnd;
-        ofn.lpstrFilter     = L"Scene JSON (*.scene.json)\0*.scene.json\0All Files (*.*)\0*.*\0";
-        ofn.lpstrInitialDir = initDir.c_str();
-        ofn.lpstrFile       = fileBuf;
-        ofn.nMaxFile        = MAX_PATH;
-        ofn.Flags           = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-        if (GetOpenFileNameW(&ofn)) {
-            std::string err;
-            if (!SceneSerializer::LoadScene(std::filesystem::path(fileBuf), scene, ctx, passes, state, err)) {
-                state.modelError = err;
-            } else {
-                state.modelError.clear();
+        if (state.isDirty) {
+            state.pendingDiscardAction = EditorState::PendingDiscardAction::OpenSceneDialog;
+        } else {
+            wchar_t fileBuf[MAX_PATH] = {};
+            const auto scenesDir = state.assetDb->GetAssetsRoot() / "Scenes";
+            const std::wstring initDir = scenesDir.wstring();
+            OPENFILENAMEW ofn{};
+            ofn.lStructSize     = sizeof(ofn);
+            ofn.hwndOwner       = state.hwnd;
+            ofn.lpstrFilter     = L"Scene JSON (*.scene.json)\0*.scene.json\0All Files (*.*)\0*.*\0";
+            ofn.lpstrInitialDir = initDir.c_str();
+            ofn.lpstrFile       = fileBuf;
+            ofn.nMaxFile        = MAX_PATH;
+            ofn.Flags           = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+            if (GetOpenFileNameW(&ofn)) {
+                std::string err;
+                if (!SceneSerializer::LoadScene(std::filesystem::path(fileBuf), scene, ctx, passes, state, err)) {
+                    state.modelError = err;
+                } else {
+                    state.modelError.clear();
+                }
             }
         }
     }
@@ -391,12 +395,17 @@ void ProjectPanel::Draw(
                         state.modelError = err;
                     }
                 } else if (rec.type == AssetType::Scene) {
-                    std::string err;
                     const auto fullPath = state.assetDb->ResolvePath(rec.guid);
-                    if (!SceneSerializer::LoadScene(fullPath, scene, ctx, passes, state, err)) {
-                        state.modelError = err;
+                    if (state.isDirty) {
+                        state.pendingOpenScenePath = JsonUtil::PathToUtf8(fullPath);
+                        state.pendingDiscardAction = EditorState::PendingDiscardAction::OpenScenePath;
                     } else {
-                        state.modelError.clear();
+                        std::string err;
+                        if (!SceneSerializer::LoadScene(fullPath, scene, ctx, passes, state, err)) {
+                            state.modelError = err;
+                        } else {
+                            state.modelError.clear();
+                        }
                     }
                 }
             }

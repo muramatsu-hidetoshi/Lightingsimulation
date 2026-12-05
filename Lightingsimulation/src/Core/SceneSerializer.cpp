@@ -245,28 +245,30 @@ void UpdateCurrentSceneTracking(const std::filesystem::path& filePath, EditorSta
 
 } // namespace
 
-bool SceneSerializer::SaveScene(
-    const std::filesystem::path& filePath,
+nlohmann::json SceneSerializer::BuildSceneJson(
     const Scene& scene,
     const RenderContext& ctx,
     const PipelinePasses& passes,
-    EditorState& state,
-    std::string& outError
+    const EditorState& state,
+    bool forUndoSnapshot
 ) {
     nlohmann::json root;
     root["version"] = 1;
 
-    root["editor"] = nlohmann::json{
-        { "cameraTarget",   state.cameraTarget },
-        { "cameraYaw",      state.cameraYaw },
-        { "cameraPitch",    state.cameraPitch },
-        { "cameraDistance", state.cameraDistance },
-        { "lightYaw",       state.lightYaw },
-        { "lightPitch",     state.lightPitch },
-        { "floorId",        state.floorId },
-        { "mainObjId",      state.mainObjId },
-        { "sunId",          state.sunId },
+    nlohmann::json editorJson{
+        { "lightYaw",   state.lightYaw },
+        { "lightPitch", state.lightPitch },
+        { "floorId",    state.floorId },
+        { "mainObjId",  state.mainObjId },
+        { "sunId",      state.sunId },
     };
+    if (!forUndoSnapshot) {
+        editorJson["cameraTarget"]   = state.cameraTarget;
+        editorJson["cameraYaw"]      = state.cameraYaw;
+        editorJson["cameraPitch"]    = state.cameraPitch;
+        editorJson["cameraDistance"] = state.cameraDistance;
+    }
+    root["editor"] = std::move(editorJson);
 
     root["renderSettings"] = SerializeRenderSettings(ctx, passes);
 
@@ -337,28 +339,43 @@ bool SceneSerializer::SaveScene(
         }
 
         if (const auto* anim = scene.GetAnimator(id)) {
-            ent["animator"] = nlohmann::json{
+            nlohmann::json animJson{
                 { "modelGuid",      anim->modelAsset ? anim->modelAsset->guid : std::string("") },
                 { "extraAnimGuids", anim->extraAnimGuids },
                 { "clipIndex",      anim->clipIndex },
-                { "currentTime",    anim->currentTime },
                 { "speed",          anim->speed },
                 { "playing",        anim->playing },
                 { "loop",           anim->loop },
                 { "bindPose",       anim->bindPose },
             };
+            if (!forUndoSnapshot) {
+                animJson["currentTime"] = anim->currentTime;
+            }
+            ent["animator"] = std::move(animJson);
         }
 
         entitiesJson.push_back(std::move(ent));
     }
 
     root["entities"] = std::move(entitiesJson);
+    return root;
+}
 
+bool SceneSerializer::SaveScene(
+    const std::filesystem::path& filePath,
+    const Scene& scene,
+    const RenderContext& ctx,
+    const PipelinePasses& passes,
+    EditorState& state,
+    std::string& outError
+) {
+    const nlohmann::json root = BuildSceneJson(scene, ctx, passes, state, false);
     if (!JsonUtil::SaveToFile(filePath, root)) {
         outError = "Failed to write scene JSON file.";
         return false;
     }
     UpdateCurrentSceneTracking(filePath, state);
+    state.markSavedSnapshot = true;
     outError.clear();
     return true;
 }
@@ -377,11 +394,30 @@ bool SceneSerializer::LoadScene(
         return false;
     }
 
-    if (!root.contains("entities") || !root["entities"].is_array()) {
+    if (!ApplySceneJson(root, scene, ctx, passes, state, false)) {
         outError = "Invalid scene JSON: missing 'entities'.";
         return false;
     }
 
+    UpdateCurrentSceneTracking(filePath, state);
+    state.resetUndoHistory = true;
+    outError.clear();
+    return true;
+}
+
+bool SceneSerializer::ApplySceneJson(
+    const nlohmann::json& root,
+    Scene& scene,
+    RenderContext& ctx,
+    const PipelinePasses& passes,
+    EditorState& state,
+    bool isUndoRedo
+) {
+    if (!root.is_object() || !root.contains("entities") || !root["entities"].is_array()) {
+        return false;
+    }
+
+    const EntityId prevSelected = state.selectedEntity;
     scene.Clear();
     std::unordered_map<EntityId, EntityId> idMap;
     struct PendingParent {
@@ -560,10 +596,12 @@ bool SceneSerializer::LoadScene(
 
     if (root.contains("editor")) {
         const auto& ed = root["editor"];
-        state.cameraTarget   = JsonUtil::GetOr<XMFLOAT3>(ed, "cameraTarget", state.cameraTarget);
-        state.cameraYaw      = JsonUtil::GetOr<float>(ed, "cameraYaw", state.cameraYaw);
-        state.cameraPitch    = JsonUtil::GetOr<float>(ed, "cameraPitch", state.cameraPitch);
-        state.cameraDistance = JsonUtil::GetOr<float>(ed, "cameraDistance", state.cameraDistance);
+        if (!isUndoRedo) {
+            state.cameraTarget   = JsonUtil::GetOr<XMFLOAT3>(ed, "cameraTarget", state.cameraTarget);
+            state.cameraYaw      = JsonUtil::GetOr<float>(ed, "cameraYaw", state.cameraYaw);
+            state.cameraPitch    = JsonUtil::GetOr<float>(ed, "cameraPitch", state.cameraPitch);
+            state.cameraDistance = JsonUtil::GetOr<float>(ed, "cameraDistance", state.cameraDistance);
+        }
         state.lightYaw       = JsonUtil::GetOr<float>(ed, "lightYaw", state.lightYaw);
         state.lightPitch     = JsonUtil::GetOr<float>(ed, "lightPitch", state.lightPitch);
 
@@ -574,7 +612,14 @@ bool SceneSerializer::LoadScene(
         state.floorId        = remap(JsonUtil::GetOr<EntityId>(ed, "floorId", kInvalidEntity));
         state.mainObjId      = remap(JsonUtil::GetOr<EntityId>(ed, "mainObjId", kInvalidEntity));
         state.sunId          = remap(JsonUtil::GetOr<EntityId>(ed, "sunId", kInvalidEntity));
-        state.selectedEntity = (state.mainObjId != kInvalidEntity) ? state.mainObjId : state.floorId;
+        if (isUndoRedo) {
+            const EntityId mappedSel = remap(prevSelected);
+            state.selectedEntity = (mappedSel != kInvalidEntity)
+                ? mappedSel
+                : ((state.mainObjId != kInvalidEntity) ? state.mainObjId : state.floorId);
+        } else {
+            state.selectedEntity = (state.mainObjId != kInvalidEntity) ? state.mainObjId : state.floorId;
+        }
     }
 
     if (root.contains("renderSettings")) {
@@ -583,8 +628,6 @@ bool SceneSerializer::LoadScene(
 
     scene.UpdateTransforms();
     scene.UpdateAnimations(0.0f);
-    UpdateCurrentSceneTracking(filePath, state);
-    outError.clear();
     return true;
 }
 

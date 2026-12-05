@@ -6,6 +6,7 @@
 #include "../Passes/GBufferPass.h"
 #include "../Passes/SSAOPass.h"
 #include "../Passes/LightingPass.h"
+#include "../Passes/ForwardTransparentPass.h"
 #include "../Passes/SSRPass.h"
 #include "../Passes/VolumetricFogPass.h"
 #include "../Passes/EdgeRimPass.h"
@@ -366,6 +367,11 @@ void ControlPanel::Draw(
             if (ImGui::CollapsingHeader("Shadow", ImGuiTreeNodeFlags_DefaultOpen)) {
                 ImGui::Checkbox("Enable Shadow", &passes.shadow->enabled);
                 ImGui::Checkbox("PCF Soft Shadow (3x3)", &ctx.shadowPcf);
+                ImGui::Checkbox("CSM (3 Cascades)", &ctx.csmEnabled);
+                if (ctx.csmEnabled) {
+                    ImGui::SameLine();
+                    ImGui::Checkbox("Visualize Cascades", &ctx.csmVisualize);
+                }
                 ImGui::SliderFloat("Depth Bias", &ctx.shadowBias, 0.0f, 0.01f, "%.5f");
                 ImGui::SliderFloat("Normal Bias", &ctx.shadowNormalBias, 0.0f, 0.1f, "%.4f");
             }
@@ -485,6 +491,24 @@ void ControlPanel::Draw(
                 Tip("カメラ・各ライト視錐台の外にあるオブジェクト描画をスキップします");
                 ImGui::TextDisabled("GBuffer: Drawn %u / Culled %u", ctx.gbufferDrawnCount, ctx.gbufferCulledCount);
                 ImGui::TextDisabled("Shadow : Drawn %u / Culled %u", ctx.shadowDrawnCount, ctx.shadowCulledCount);
+                ImGui::Checkbox("Clustered Shading", &ctx.clusteredShadingEnabled);
+                Tip("Compute Shader で 16x9x24 クラスターにライトを振り分けます");
+                if (ctx.clusteredShadingEnabled) {
+                    ImGui::Checkbox("Cluster Heatmap", &ctx.clusterHeatmap);
+                    Tip("クラスター内のライト数（青→緑→赤）を可視化します");
+                }
+            }
+
+            if (ImGui::CollapsingHeader("GPU Profiler (ms)", ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::Text("Total GPU: %.3f ms", ctx.totalGpuMs);
+                const float maxBarMs = (std::max)(ctx.totalGpuMs, 0.5f);
+                for (const auto& t : ctx.gpuTimings) {
+                    char overlay[48]{};
+                    snprintf(overlay, sizeof(overlay), "%.3f ms", t.ms);
+                    ImGui::Text("%-16s", t.name.c_str());
+                    ImGui::SameLine(130.0f);
+                    ImGui::ProgressBar(std::clamp(t.ms / maxBarMs, 0.0f, 1.0f), ImVec2(-1.0f, 0.0f), overlay);
+                }
             }
 
             if (ImGui::CollapsingHeader("Shader Hot-Reload")) {
@@ -493,6 +517,9 @@ void ControlPanel::Draw(
                 for (const auto* s : passes.gbuffer->GetShaders())  shaders.push_back(s);
                 for (const auto* s : passes.ssao->GetShaders())     shaders.push_back(s);
                 for (const auto* s : passes.lighting->GetShaders()) shaders.push_back(s);
+                if (passes.forwardTransparent) {
+                    for (const auto* s : passes.forwardTransparent->GetShaders()) shaders.push_back(s);
+                }
                 if (passes.volumetricFog) {
                     for (const auto* s : passes.volumetricFog->GetShaders()) shaders.push_back(s);
                 }

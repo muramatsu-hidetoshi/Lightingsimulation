@@ -10,6 +10,7 @@
 #include "RenderTarget.h"
 #include "LightData.h"
 #include "Material.h"
+#include "GpuProfiler.h"
 
 class Mesh;
 class Scene;
@@ -166,16 +167,20 @@ struct RenderContext {
     DirectX::XMFLOAT4X4 viewProj{};
     DirectX::XMFLOAT4X4 invViewProj{};
     DirectX::XMFLOAT3   cameraPos{ 0.0f, 1.5f, -4.5f };
+    float               nearZ = 0.1f;
+    float               farZ  = 100.0f;
     float               time = 0.0f;
 
     // ライト配列（StructuredBuffer<LightData> へ転送）
     static constexpr size_t kMaxCookieTextures = 4;
-    static constexpr size_t kMaxShadowMaps     = 16;
+    static constexpr size_t kMaxShadowMaps     = 20;
+    static constexpr int    kCsmCascadeCount   = 3;
     std::vector<LightData>                 lights;
     std::vector<ID3D11ShaderResourceView*> cookieSrvs;
     DirectX::XMFLOAT4X4                    lightViewProj{};
     std::array<DirectX::XMFLOAT4X4, kMaxShadowMaps> shadowViewProjs{};
-    int                    sunShadowIndex = -1;
+    int                    sunShadowIndex  = -1;
+    int                    sunCascadeCount = 1;
     DirectX::XMFLOAT3      lightDir{ 0.577f, -0.577f, 0.577f }; // ShadowPass 用メインライト方向
 
     // IBL 設定
@@ -216,6 +221,9 @@ struct RenderContext {
     float shadowBias       = 0.0008f;
     float shadowNormalBias = 0.02f;
     bool  shadowPcf        = true;
+    bool  csmEnabled       = true;
+    bool  csmVisualize     = false;
+    std::array<float, 4> csmSplits{ 0.1f, 6.0f, 18.0f, 50.0f };
 
     // フラスタムカリング設定 & 統計
     bool frustumCullingEnabled = true;
@@ -223,6 +231,20 @@ struct RenderContext {
     UINT gbufferCulledCount    = 0;
     UINT shadowDrawnCount      = 0;
     UINT shadowCulledCount     = 0;
+
+    // Clustered Shading 設定
+    bool clusteredShadingEnabled = true;
+    bool clusterHeatmap          = false;
+
+    // GPU プロファイラ結果
+    std::vector<GpuPassTiming> gpuTimings;
+    float                      totalGpuMs = 0.0f;
+
+    // Forward 半透明パス用の共有 IBL / ライトバッファ参照 (LightingPass が毎フレーム設定)
+    ID3D11ShaderResourceView* iblIrradianceSrv = nullptr;
+    ID3D11ShaderResourceView* iblPrefilterSrv  = nullptr;
+    ID3D11ShaderResourceView* iblBrdfLutSrv    = nullptr;
+    ID3D11ShaderResourceView* lightBufferSrv   = nullptr;
 
     // SSAO 設定
     bool  ssaoEnabled = true;

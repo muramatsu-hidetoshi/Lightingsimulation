@@ -67,8 +67,10 @@ struct Material {
     MaterialShadingModel shadingModel = MaterialShadingModel::StandardPBR;
 
     DirectX::XMFLOAT3    baseColor{ 1.0f, 1.0f, 1.0f };
-    float                metallic  = 1.0f;
-    float                roughness = 1.0f;
+    float                metallic    = 1.0f;
+    float                roughness   = 1.0f;
+    bool                 transparent = false;
+    float                opacity     = 0.5f;
 
     DirectX::XMFLOAT2    uvScale{ 1.0f, 1.0f };
     DirectX::XMFLOAT2    uvOffset{ 0.0f, 0.0f };

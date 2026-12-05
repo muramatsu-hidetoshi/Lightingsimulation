@@ -20,7 +20,7 @@ struct LightData {
 cbuffer FogCB : register(b0) {
     float4x4 gInvViewProj;
     float4x4 gLightViewProj;
-    float4x4 gShadowViewProjs[16];
+    float4x4 gShadowViewProjs[20];
     float3   gCameraPos;
     float    gDensity;
     float3   gSunDir;
@@ -96,14 +96,14 @@ int SelectPointShadowFace(float3 dir) {
 }
 
 float SampleLightShadow(float3 worldPos, LightData l) {
-    if (gShadowEnabled == 0 || l.shadowIndex < 0 || l.shadowIndex >= 16) {
+    if (gShadowEnabled == 0 || l.shadowIndex < 0 || l.shadowIndex >= 20) {
         return 1.0;
     }
     int sliceIdx = l.shadowIndex;
     if (l.type == 1u || l.type == 8u) {
         sliceIdx += SelectPointShadowFace(worldPos - l.position);
     }
-    if (sliceIdx < 0 || sliceIdx >= 16) {
+    if (sliceIdx < 0 || sliceIdx >= 20) {
         return 1.0;
     }
     float4 lightClip = mul(gShadowViewProjs[sliceIdx], float4(worldPos, 1.0));

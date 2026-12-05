@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <string>
+#include <nlohmann/json.hpp>
 
 class Scene;
 struct RenderContext;
@@ -27,6 +28,23 @@ public:
         const PipelinePasses& passes,
         EditorState& state,
         std::string& outError
+    );
+
+    static nlohmann::json BuildSceneJson(
+        const Scene& scene,
+        const RenderContext& ctx,
+        const PipelinePasses& passes,
+        const EditorState& state,
+        bool forUndoSnapshot = false
+    );
+
+    static bool ApplySceneJson(
+        const nlohmann::json& root,
+        Scene& scene,
+        RenderContext& ctx,
+        const PipelinePasses& passes,
+        EditorState& state,
+        bool isUndoRedo = false
     );
 
     /// 直前に開いていたシーン (GUID / パス) を設定ファイルへ保存・復元する。
