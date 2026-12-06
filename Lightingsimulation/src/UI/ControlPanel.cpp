@@ -339,13 +339,17 @@ void ControlPanel::Draw(
             }
 
             if (ImGui::CollapsingHeader("World Style (Outline & Rim)", ImGuiTreeNodeFlags_DefaultOpen)) {
-                ImGui::Checkbox("Enable Outline", &ctx.outlineEnabled);
+                if (ImGui::Checkbox("Enable Outline", &ctx.outlineEnabled) && ctx.outlineEnabled && passes.edgeRim) {
+                    passes.edgeRim->enabled = true;
+                }
                 ImGui::SliderFloat("Outline Width (px)", &ctx.outlineThickness, 0.5f, 5.0f);
                 ImGui::SliderFloat("Depth Threshold", &ctx.outlineDepthThreshold, 0.01f, 1.0f);
                 ImGui::SliderFloat("Normal Threshold", &ctx.outlineNormalThreshold, 0.05f, 1.0f);
                 ImGui::ColorEdit3("Outline Color", &ctx.outlineColor.x);
                 ImGui::Separator();
-                ImGui::Checkbox("Enable Screen Rim", &ctx.rimEnabled);
+                if (ImGui::Checkbox("Enable Screen Rim", &ctx.rimEnabled) && ctx.rimEnabled && passes.edgeRim) {
+                    passes.edgeRim->enabled = true;
+                }
                 ImGui::SliderFloat("Rim Offset (px)", &ctx.rimOffsetPx, 1.0f, 10.0f);
                 ImGui::SliderFloat("Rim Depth Thresh", &ctx.rimDepthThreshold, 0.01f, 1.0f);
                 ImGui::SliderFloat("Rim Intensity", &ctx.rimIntensity, 0.0f, 10.0f);

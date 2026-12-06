@@ -1,0 +1,286 @@
+{
+  "editor": {
+    "cameraDistance": 6.5,
+    "cameraPitch": 0.18,
+    "cameraTarget": [0.0, 1.4, 0.0],
+    "cameraYaw": 0.0,
+    "floorId": 1,
+    "lightPitch": 0.42,
+    "lightYaw": 0.25,
+    "mainObjId": 2,
+    "sunId": 3
+  },
+  "entities": [
+    {
+      "hierarchy": { "active": true, "name": "Floor", "parent": 0 },
+      "id": 1,
+      "meshRenderer": {
+        "albedo": [0.35, 0.36, 0.40],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 0,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 2,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.45,
+        "useChecker": true,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [0.0, 0.0, 0.0],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "CenterSphere", "parent": 0 },
+      "id": 2,
+      "meshRenderer": {
+        "albedo": [0.85, 0.75, 0.65],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 1,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 1,
+        "metallic": 0.85,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 1,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.15,
+        "useChecker": false,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [0.0, 0.75, -0.5],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "SunLight", "parent": 0 },
+      "id": 3,
+      "light": {
+        "areaSize": [2.0, 1.2],
+        "color": [1.0, 0.90, 0.75],
+        "cookieMode": -1,
+        "cookieTexGuid": "",
+        "innerDeg": 18.0,
+        "intensity": 5.0,
+        "lightingMask": 255,
+        "outerDeg": 32.0,
+        "range": 10.0,
+        "secondaryColor": [0.22, 0.18, 0.15],
+        "shadowIndex": 0,
+        "type": 0
+      },
+      "transform": {
+        "position": [0.0, 5.0, 5.0],
+        "rotationEulerDeg": [24.0, 14.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "CoolSpotLight", "parent": 0 },
+      "id": 4,
+      "light": {
+        "areaSize": [2.0, 1.2],
+        "color": [0.30, 0.70, 1.0],
+        "cookieMode": -1,
+        "cookieTexGuid": "",
+        "innerDeg": 10.0,
+        "intensity": 28.0,
+        "lightingMask": 255,
+        "outerDeg": 24.0,
+        "range": 12.0,
+        "secondaryColor": [0.1, 0.1, 0.1],
+        "shadowIndex": 0,
+        "type": 2
+      },
+      "transform": {
+        "position": [-3.6, 3.2, -0.5],
+        "rotationEulerDeg": [35.0, 90.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "WarmPointLight", "parent": 0 },
+      "id": 5,
+      "light": {
+        "areaSize": [2.0, 1.2],
+        "color": [1.0, 0.45, 0.15],
+        "cookieMode": -1,
+        "cookieTexGuid": "",
+        "innerDeg": 18.0,
+        "intensity": 12.0,
+        "lightingMask": 255,
+        "outerDeg": 32.0,
+        "range": 7.0,
+        "secondaryColor": [0.1, 0.1, 0.1],
+        "shadowIndex": -1,
+        "type": 1
+      },
+      "transform": {
+        "position": [3.0, 1.3, -0.5],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "PillarLeft", "parent": 0 },
+      "id": 6,
+      "meshRenderer": {
+        "albedo": [0.25, 0.25, 0.28],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 0,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 4,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.8,
+        "useChecker": false,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [-2.2, 2.2, 1.8],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [0.7, 4.4, 0.7]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "PillarCenter", "parent": 0 },
+      "id": 7,
+      "meshRenderer": {
+        "albedo": [0.25, 0.25, 0.28],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 0,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 4,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.8,
+        "useChecker": false,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [0.0, 2.2, 1.8],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [0.7, 4.4, 0.7]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "PillarRight", "parent": 0 },
+      "id": 8,
+      "meshRenderer": {
+        "albedo": [0.25, 0.25, 0.28],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 0,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 4,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.8,
+        "useChecker": false,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [2.2, 2.2, 1.8],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [0.7, 4.4, 0.7]
+      }
+    },
+    {
+      "hierarchy": { "active": true, "name": "RoofBeam", "parent": 0 },
+      "id": 9,
+      "meshRenderer": {
+        "albedo": [0.22, 0.22, 0.25],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 0,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 4,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.8,
+        "useChecker": false,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [0.0, 4.3, 1.8],
+        "rotationEulerDeg": [0.0, 0.0, 0.0],
+        "scale": [6.0, 0.5, 1.4]
+      }
+    }
+  ],
+  "nextEntityId": 10,
+  "renderSettings": {
+    "bloomEnabled": true,
+    "bloomIntensity": 0.75,
+    "bloomThreshold": 0.9,
+    "chromaticAberration": 0.001,
+    "debugView": 0,
+    "diffusionIntensity": 0.15,
+    "drawSkybox": false,
+    "edgeRimEnabled": true,
+    "exposure": 1.1,
+    "fogAnisotropy": 0.75,
+    "fogBaseHeight": 0.0,
+    "fogColor": [0.12, 0.16, 0.25],
+    "fogDensity": 0.075,
+    "fogEnabled": true,
+    "fogHeightFalloff": 0.08,
+    "fogMaxDistance": 30.0,
+    "fogScattering": 2.0,
+    "fogSteps": 40,
+    "gradeContrast": 1.05,
+    "gradeSaturation": 1.05,
+    "gradeTint": [1.0, 1.0, 1.0],
+    "hdrEnvPath": "",
+    "iblIntensity": 0.35,
+    "iblRotation": 0.0,
+    "outlineEnabled": false,
+    "rimEnabled": false,
+    "shadowBias": 0.0008,
+    "shadowEnabled": true,
+    "shadowNormalBias": 0.02,
+    "shadowPcf": true,
+    "ssaoBias": 0.025,
+    "ssaoEnabled": true,
+    "ssaoPower": 1.5,
+    "ssaoRadius": 0.5,
+    "ssrEnabled": true,
+    "ssrIntensity": 1.0,
+    "ssrMaxDistance": 8.0,
+    "ssrMaxRoughness": 0.65,
+    "ssrStepSize": 0.15,
+    "ssrThickness": 0.3,
+    "toonBlend": 0.0,
+    "vignetteIntensity": 0.25
+  },
+  "version": 1
+}

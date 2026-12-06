@@ -1,0 +1,2574 @@
+{
+  "editor": {
+    "cameraDistance": 16.0,
+    "cameraPitch": 0.1399991363286972,
+    "cameraTarget": [
+      -5.808737277984619,
+      -0.7088872194290161,
+      10.75840950012207
+    ],
+    "cameraYaw": -5.821958541870117,
+    "floorId": 1,
+    "lightPitch": 0.699999988079071,
+    "lightYaw": -0.6000000238418579,
+    "mainObjId": 2,
+    "sunId": 3
+  },
+  "entities": [
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "Floor",
+        "parent": 0
+      },
+      "id": 1,
+      "meshRenderer": {
+        "albedo": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.47999998927116394
+        ],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 0,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 2,
+        "metallic": 0.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.25,
+        "useChecker": true,
+        "useTextures": false
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "MainObject",
+        "parent": 0
+      },
+      "id": 2,
+      "meshRenderer": {
+        "albedo": [
+          0.8500000238418579,
+          0.25,
+          0.20000000298023224
+        ],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 1,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 1,
+        "metallic": 1.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 1,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.03999999910593033,
+        "useChecker": false,
+        "useTextures": true
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.6574677228927612,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "SunLight",
+        "parent": 0
+      },
+      "id": 3,
+      "light": {
+        "areaSize": [
+          2.0,
+          1.2000000476837158
+        ],
+        "color": [
+          1.0,
+          0.9599999785423279,
+          0.8999999761581421
+        ],
+        "cookieMode": -2,
+        "cookieTexGuid": "",
+        "innerDeg": 18.0,
+        "intensity": 2.799999952316284,
+        "lightingMask": 3,
+        "outerDeg": 32.0,
+        "range": 10.0,
+        "secondaryColor": [
+          0.2199999988079071,
+          0.18000000715255737,
+          0.15000000596046448
+        ],
+        "shadowIndex": 0,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          6.855236530303955,
+          3.781358480453491,
+          -6.432343006134033
+        ],
+        "rotationEulerDeg": [
+          40.1070442199707,
+          -34.37746810913086,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": false,
+        "name": "WarmPointLight",
+        "parent": 0
+      },
+      "id": 4,
+      "light": {
+        "areaSize": [
+          2.0,
+          1.2000000476837158
+        ],
+        "color": [
+          1.0,
+          0.550000011920929,
+          0.25
+        ],
+        "cookieMode": -2,
+        "cookieTexGuid": "",
+        "innerDeg": 18.0,
+        "intensity": 6.0,
+        "lightingMask": 255,
+        "outerDeg": 32.0,
+        "range": 8.0,
+        "secondaryColor": [
+          0.2199999988079071,
+          0.18000000715255737,
+          0.15000000596046448
+        ],
+        "shadowIndex": -1,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -1.7999999523162842,
+          1.2999999523162842,
+          -1.2000000476837158
+        ],
+        "rotationEulerDeg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": false,
+        "name": "CoolSpotLight",
+        "parent": 0
+      },
+      "id": 5,
+      "light": {
+        "areaSize": [
+          2.0,
+          1.2000000476837158
+        ],
+        "color": [
+          0.26046398282051086,
+          0.6428595185279846,
+          0.8818565607070923
+        ],
+        "cookieMode": -2,
+        "cookieTexGuid": "",
+        "innerDeg": 31.70400047302246,
+        "intensity": 13.482000350952148,
+        "lightingMask": 32,
+        "outerDeg": 33.347999572753906,
+        "range": 16.538000106811523,
+        "secondaryColor": [
+          0.2199999988079071,
+          0.18000000715255737,
+          0.15000000596046448
+        ],
+        "shadowIndex": -1,
+        "type": 2
+      },
+      "transform": {
+        "position": [
+          2.0,
+          2.5,
+          1.7999999523162842
+        ],
+        "rotationEulerDeg": [
+          35.0,
+          -135.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "Torus",
+        "parent": 0
+      },
+      "id": 6,
+      "meshRenderer": {
+        "albedo": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 5,
+        "materialId": 2,
+        "materials": [
+          {
+            "albedoTexGuid": "",
+            "animeRimColor": [
+              1.0,
+              0.949999988079071,
+              0.8500000238418579
+            ],
+            "animeRimIntensity": 1.600000023841858,
+            "animeRimPower": 3.5,
+            "baseColor": [
+              0.8500000238418579,
+              0.8500000238418579,
+              0.8799999952316284
+            ],
+            "clayBaseColor": [
+              0.7799999713897705,
+              0.7200000286102295,
+              0.6800000071525574
+            ],
+            "clayRimPower": 2.5,
+            "comicDotScale": 10.0,
+            "comicDotThreshold": 0.6499999761581421,
+            "comicHatchScale": 6.0,
+            "comicHatchThreshold": 0.3499999940395355,
+            "comicInkColor": [
+              0.05999999865889549,
+              0.05000000074505806,
+              0.07999999821186066
+            ],
+            "hologramColor": [
+              0.7721518874168396,
+              0.6175400614738464,
+              0.24109385907649994
+            ],
+            "hologramDither": 0.18799999356269836,
+            "hologramScanFreq": 28.525999069213867,
+            "hologramSpeed": 15.0,
+            "metallic": 0.5669999718666077,
+            "mrTexGuid": "",
+            "name": "CustomMaterial",
+            "normalTexGuid": "",
+            "painterlyBands": 4.0,
+            "painterlyBrushScale": 18.0,
+            "painterlyJitter": 0.25,
+            "roughness": 0.2540000081062317,
+            "shadingModel": 4,
+            "sssColor": [
+              1.0,
+              0.25,
+              0.15000000596046448
+            ],
+            "sssStrength": 0.8500000238418579,
+            "sssWrap": 0.44999998807907104,
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "uvScale": [
+              0.009999999776482582,
+              1.0
+            ]
+          }
+        ],
+        "meshSource": 9,
+        "metallic": 1.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 0,
+        "overrideAlbedoGuid": "",
+        "roughness": 1.0,
+        "useChecker": false,
+        "useTextures": true
+      },
+      "transform": {
+        "position": [
+          -0.030235975980758667,
+          0.5338311195373535,
+          -0.0020122528076171875
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "animator": {
+        "bindPose": false,
+        "clipIndex": 0,
+        "currentTime": 6.359834671020508,
+        "extraAnimGuids": [],
+        "loop": true,
+        "modelGuid": "fb90fe2d-5b68-4bdd-b98c-13f3ccfb6f93",
+        "playing": true,
+        "speed": 1.0
+      },
+      "hierarchy": {
+        "active": true,
+        "name": "Dancing.fbx",
+        "parent": 0
+      },
+      "id": 7,
+      "transform": {
+        "position": [
+          -1.7605592012405396,
+          0.003013063920661807,
+          0.014005782082676888
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          0.010814590379595757,
+          0.010814590379595757,
+          0.010814590379595757
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "RootNode",
+        "parent": 7
+      },
+      "id": 8,
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          -0.0
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "Ch03",
+        "parent": 8
+      },
+      "id": 9,
+      "meshRenderer": {
+        "albedo": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "animatorEntity": 7,
+        "castShadow": true,
+        "lightingId": 1,
+        "materialId": 1,
+        "materials": [
+          {
+            "albedoTexGuid": "",
+            "animeRimColor": [
+              1.0,
+              0.949999988079071,
+              0.8500000238418579
+            ],
+            "animeRimIntensity": 1.600000023841858,
+            "animeRimPower": 3.5,
+            "baseColor": [
+              0.800000011920929,
+              0.800000011920929,
+              0.800000011920929
+            ],
+            "clayBaseColor": [
+              0.7799999713897705,
+              0.7200000286102295,
+              0.6800000071525574
+            ],
+            "clayRimPower": 2.5,
+            "comicDotScale": 10.0,
+            "comicDotThreshold": 0.6499999761581421,
+            "comicHatchScale": 6.0,
+            "comicHatchThreshold": 0.3499999940395355,
+            "comicInkColor": [
+              0.05999999865889549,
+              0.05000000074505806,
+              0.07999999821186066
+            ],
+            "hologramColor": [
+              0.15000000596046448,
+              0.8500000238418579,
+              1.0
+            ],
+            "hologramDither": 0.44999998807907104,
+            "hologramScanFreq": 25.0,
+            "hologramSpeed": 3.0,
+            "metallic": 0.335999995470047,
+            "mrTexGuid": "",
+            "name": "Ch03_Body",
+            "normalTexGuid": "",
+            "painterlyBands": 4.0,
+            "painterlyBrushScale": 18.0,
+            "painterlyJitter": 0.25,
+            "roughness": 0.6309999823570251,
+            "shadingModel": 7,
+            "sssColor": [
+              0.11640193313360214,
+              0.6033755540847778,
+              0.07637667655944824
+            ],
+            "sssStrength": 1.1050000190734863,
+            "sssWrap": 0.5419999957084656,
+            "uvOffset": [
+              0.0,
+              -0.0
+            ],
+            "uvScale": [
+              1.0,
+              1.0
+            ]
+          }
+        ],
+        "meshSource": 3,
+        "metallic": 0.08900000154972076,
+        "modelGuid": "fb90fe2d-5b68-4bdd-b98c-13f3ccfb6f93",
+        "modelMeshIndex": 0,
+        "outlineMask": 1,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.09799999743700027,
+        "useChecker": false,
+        "useTextures": true
+      },
+      "transform": {
+        "position": [
+          0.0,
+          2.9802322387695313e-08,
+          0.0
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          0.9999998807907104,
+          0.9999998807907104,
+          0.9999998807907104
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": false,
+        "name": "mixamorig:Hips",
+        "parent": 8
+      },
+      "id": 10,
+      "transform": {
+        "position": [
+          0.0,
+          102.6252670288086,
+          0.5212408900260925
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:Spine",
+        "parent": 10
+      },
+      "id": 11,
+      "transform": {
+        "position": [
+          0.0,
+          5.645721435546875,
+          0.03192931413650513
+        ],
+        "rotationEulerDeg": [
+          0.32403209805488586,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:Spine1",
+        "parent": 11
+      },
+      "id": 12,
+      "transform": {
+        "position": [
+          0.0,
+          6.586782932281494,
+          5.621174636871729e-10
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:Spine2",
+        "parent": 12
+      },
+      "id": 13,
+      "transform": {
+        "position": [
+          0.0,
+          7.527753829956055,
+          3.2164848562388215e-10
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:Neck",
+        "parent": 13
+      },
+      "id": 14,
+      "transform": {
+        "position": [
+          0.0,
+          8.468717575073242,
+          1.072268673851795e-07
+        ],
+        "rotationEulerDeg": [
+          -0.32403162121772766,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:Head",
+        "parent": 14
+      },
+      "id": 15,
+      "transform": {
+        "position": [
+          0.0,
+          5.9989013671875,
+          1.1589573621749878
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:HeadTop_End",
+        "parent": 15
+      },
+      "id": 16,
+      "transform": {
+        "position": [
+          0.0,
+          21.748809814453125,
+          4.201760292053223
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftShoulder",
+        "parent": 13
+      },
+      "id": 17,
+      "transform": {
+        "position": [
+          3.4146652221679688,
+          7.3433709144592285,
+          0.01739855296909809
+        ],
+        "rotationEulerDeg": [
+          -71.7896957397461,
+          89.70801544189453,
+          -179.999755859375
+        ],
+        "scale": [
+          0.9999999403953552,
+          0.9999998807907104,
+          0.9999998807907104
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftArm",
+        "parent": 17
+      },
+      "id": 18,
+      "transform": {
+        "position": [
+          -8.603784351635113e-12,
+          7.189681053161621,
+          -1.009011612040922e-07
+        ],
+        "rotationEulerDeg": [
+          17.19807243347168,
+          0.2904389798641205,
+          0.9822003841400146
+        ],
+        "scale": [
+          0.9999999403953552,
+          0.9999999403953552,
+          0.9999999403953552
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftForeArm",
+        "parent": 18
+      },
+      "id": 19,
+      "transform": {
+        "position": [
+          -3.2310369935117933e-09,
+          24.20357322692871,
+          -1.7166470911433862e-08
+        ],
+        "rotationEulerDeg": [
+          0.9849750995635986,
+          0.020245427265763283,
+          1.177564263343811
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHand",
+        "parent": 19
+      },
+      "id": 20,
+      "transform": {
+        "position": [
+          6.8747492143472755e-09,
+          21.59510040283203,
+          4.274625098332763e-11
+        ],
+        "rotationEulerDeg": [
+          1.7664272785186768,
+          -7.1343841552734375,
+          -3.366748809814453
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          0.9999999403953552
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandThumb1",
+        "parent": 20
+      },
+      "id": 21,
+      "transform": {
+        "position": [
+          -2.145261764526367,
+          2.0982353687286377,
+          -1.1066800355911255
+        ],
+        "rotationEulerDeg": [
+          -16.72026824951172,
+          -12.15150260925293,
+          36.81215286254883
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandThumb2",
+        "parent": 21
+      },
+      "id": 22,
+      "transform": {
+        "position": [
+          -0.4422195553779602,
+          2.5201807022094727,
+          7.30437932361383e-12
+        ],
+        "rotationEulerDeg": [
+          3.498708486557007,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          0.9999999403953552,
+          0.9999999403953552
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandThumb3",
+        "parent": 22
+      },
+      "id": 23,
+      "transform": {
+        "position": [
+          0.050097569823265076,
+          3.105541944503784,
+          4.539811016002204e-08
+        ],
+        "rotationEulerDeg": [
+          2.2652394771575928,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandThumb4",
+        "parent": 23
+      },
+      "id": 24,
+      "transform": {
+        "position": [
+          0.3921216130256653,
+          2.6770787239074707,
+          -6.240267680368561e-08
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandIndex1",
+        "parent": 20
+      },
+      "id": 25,
+      "transform": {
+        "position": [
+          -2.5610246658325195,
+          7.100103855133057,
+          -0.04859041050076485
+        ],
+        "rotationEulerDeg": [
+          -1.7156460285186768,
+          -0.18936531245708466,
+          6.2995123863220215
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandIndex2",
+        "parent": 25
+      },
+      "id": 26,
+      "transform": {
+        "position": [
+          -0.0005650469684042037,
+          3.000096321105957,
+          -4.298186695450568e-09
+        ],
+        "rotationEulerDeg": [
+          -0.9356682300567627,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandIndex3",
+        "parent": 26
+      },
+      "id": 27,
+      "transform": {
+        "position": [
+          0.0004740916774608195,
+          2.748579502105713,
+          1.9026202835448203e-09
+        ],
+        "rotationEulerDeg": [
+          0.4321567416191101,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandIndex4",
+        "parent": 27
+      },
+      "id": 28,
+      "transform": {
+        "position": [
+          9.100347961066291e-05,
+          2.334347724914551,
+          4.346816240285989e-10
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandMiddle1",
+        "parent": 20
+      },
+      "id": 29,
+      "transform": {
+        "position": [
+          -0.8249275088310242,
+          7.382678985595703,
+          0.10472892224788666
+        ],
+        "rotationEulerDeg": [
+          0.6025211215019226,
+          0.012782394886016846,
+          1.2153615951538086
+        ],
+        "scale": [
+          1.0,
+          0.9999999403953552,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandMiddle2",
+        "parent": 29
+      },
+      "id": 30,
+      "transform": {
+        "position": [
+          -0.0018941806629300117,
+          3.379566192626953,
+          -5.779398293270788e-09
+        ],
+        "rotationEulerDeg": [
+          -5.969665050506592,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandMiddle3",
+        "parent": 30
+      },
+      "id": 31,
+      "transform": {
+        "position": [
+          0.005514157470315695,
+          3.1907894611358643,
+          -1.0537775096963742e-08
+        ],
+        "rotationEulerDeg": [
+          8.06676197052002,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandMiddle4",
+        "parent": 31
+      },
+      "id": 32,
+      "transform": {
+        "position": [
+          -0.0036199784372001886,
+          2.752040386199951,
+          -2.11963424590067e-09
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandRing1",
+        "parent": 20
+      },
+      "id": 33,
+      "transform": {
+        "position": [
+          0.8877624869346619,
+          7.537541389465332,
+          -0.09635073691606522
+        ],
+        "rotationEulerDeg": [
+          4.010550022125244,
+          -0.19411638379096985,
+          -2.7733070850372314
+        ],
+        "scale": [
+          0.9999999403953552,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandRing2",
+        "parent": 33
+      },
+      "id": 34,
+      "transform": {
+        "position": [
+          -0.004293377045542002,
+          2.8452308177948,
+          3.168851492318936e-08
+        ],
+        "rotationEulerDeg": [
+          -4.564358234405518,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandRing3",
+        "parent": 34
+      },
+      "id": 35,
+      "transform": {
+        "position": [
+          0.0007450107950717211,
+          2.6810085773468018,
+          -6.411937647499144e-10
+        ],
+        "rotationEulerDeg": [
+          -3.262809991836548,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandRing4",
+        "parent": 35
+      },
+      "id": 36,
+      "transform": {
+        "position": [
+          0.00354839232750237,
+          2.280712127685547,
+          -8.028564479900524e-09
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandPinky1",
+        "parent": 20
+      },
+      "id": 37,
+      "transform": {
+        "position": [
+          2.498189926147461,
+          7.361747741699219,
+          -0.028722891584038734
+        ],
+        "rotationEulerDeg": [
+          -0.713951051235199,
+          0.054197415709495544,
+          -4.341221809387207
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandPinky2",
+        "parent": 37
+      },
+      "id": 38,
+      "transform": {
+        "position": [
+          0.0005244647618383169,
+          2.480185031890869,
+          5.065643904345052e-09
+        ],
+        "rotationEulerDeg": [
+          -1.2601702213287354,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandPinky3",
+        "parent": 38
+      },
+      "id": 39,
+      "transform": {
+        "position": [
+          0.001381511683575809,
+          1.9510984420776367,
+          4.026546207569481e-09
+        ],
+        "rotationEulerDeg": [
+          4.706867218017578,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftHandPinky4",
+        "parent": 39
+      },
+      "id": 40,
+      "transform": {
+        "position": [
+          -0.0019060173071920872,
+          1.6595454216003418,
+          -4.081798010702187e-09
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightShoulder",
+        "parent": 13
+      },
+      "id": 41,
+      "transform": {
+        "position": [
+          -3.4146652221679688,
+          7.343245983123779,
+          -0.004668820183724165
+        ],
+        "rotationEulerDeg": [
+          -71.78760528564453,
+          -90.07828521728516,
+          179.999755859375
+        ],
+        "scale": [
+          0.9999999403953552,
+          0.9999998807907104,
+          0.9999999403953552
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightArm",
+        "parent": 41
+      },
+      "id": 42,
+      "transform": {
+        "position": [
+          -1.210309297228207e-09,
+          7.189681053161621,
+          -1.0089389945733274e-07
+        ],
+        "rotationEulerDeg": [
+          17.20564079284668,
+          -0.09450017660856247,
+          -0.3194679915904999
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightForeArm",
+        "parent": 42
+      },
+      "id": 43,
+      "transform": {
+        "position": [
+          2.590500480792457e-09,
+          24.202720642089844,
+          5.6761848554742755e-09
+        ],
+        "rotationEulerDeg": [
+          0.986793577671051,
+          -0.025060150772333145,
+          -1.454816222190857
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          0.9999999403953552
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHand",
+        "parent": 43
+      },
+      "id": 44,
+      "transform": {
+        "position": [
+          -2.9722025729483903e-08,
+          21.595645904541016,
+          3.1816682621865766e-10
+        ],
+        "rotationEulerDeg": [
+          2.046678304672241,
+          6.367550849914551,
+          3.5227692127227783
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          0.9999999403953552
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandThumb1",
+        "parent": 44
+      },
+      "id": 45,
+      "transform": {
+        "position": [
+          2.1653892993927,
+          2.1352429389953613,
+          -1.1744985580444336
+        ],
+        "rotationEulerDeg": [
+          -17.41366195678711,
+          12.69997501373291,
+          -36.98100280761719
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandThumb2",
+        "parent": 45
+      },
+      "id": 46,
+      "transform": {
+        "position": [
+          0.4380630552768707,
+          2.5709493160247803,
+          8.390878747377428e-08
+        ],
+        "rotationEulerDeg": [
+          4.255133152008057,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          0.9999999403953552,
+          0.9999999403953552
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandThumb3",
+        "parent": 46
+      },
+      "id": 47,
+      "transform": {
+        "position": [
+          -0.052068766206502914,
+          3.0593135356903076,
+          -5.05276034346025e-08
+        ],
+        "rotationEulerDeg": [
+          1.0636101961135864,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          0.9999999403953552,
+          0.9999999403953552
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandThumb4",
+        "parent": 47
+      },
+      "id": 48,
+      "transform": {
+        "position": [
+          -0.3859942555427551,
+          2.6252195835113525,
+          4.349078608356649e-08
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandIndex1",
+        "parent": 44
+      },
+      "id": 49,
+      "transform": {
+        "position": [
+          2.5669825077056885,
+          7.104994297027588,
+          -0.03944200277328491
+        ],
+        "rotationEulerDeg": [
+          -1.9586817026138306,
+          0.2518453896045685,
+          -7.328293800354004
+        ],
+        "scale": [
+          1.0,
+          0.9999999403953552,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandIndex2",
+        "parent": 49
+      },
+      "id": 50,
+      "transform": {
+        "position": [
+          -0.0010054917074739933,
+          2.9493303298950195,
+          1.69013958384312e-09
+        ],
+        "rotationEulerDeg": [
+          -2.3505101203918457,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandIndex3",
+        "parent": 50
+      },
+      "id": 51,
+      "transform": {
+        "position": [
+          -0.005537509452551603,
+          2.8015708923339844,
+          9.608072559785796e-09
+        ],
+        "rotationEulerDeg": [
+          6.818947792053223,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandIndex4",
+        "parent": 51
+      },
+      "id": 52,
+      "transform": {
+        "position": [
+          0.0065430342219769955,
+          2.3635458946228027,
+          -2.466337889472925e-08
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandMiddle1",
+        "parent": 44
+      },
+      "id": 53,
+      "transform": {
+        "position": [
+          0.8360951542854309,
+          7.2627763748168945,
+          0.11012207716703415
+        ],
+        "rotationEulerDeg": [
+          -0.5918412804603577,
+          0.020163023844361305,
+          -1.9512498378753662
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandMiddle2",
+        "parent": 53
+      },
+      "id": 54,
+      "transform": {
+        "position": [
+          0.009278475306928158,
+          3.3110876083374023,
+          -2.057873871308402e-09
+        ],
+        "rotationEulerDeg": [
+          -3.8239173889160156,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandMiddle3",
+        "parent": 54
+      },
+      "id": 55,
+      "transform": {
+        "position": [
+          -4.9399794079363346e-05,
+          3.1891069412231445,
+          -1.0237869219054119e-08
+        ],
+        "rotationEulerDeg": [
+          -4.725926399230957,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandMiddle4",
+        "parent": 55
+      },
+      "id": 56,
+      "transform": {
+        "position": [
+          -0.009229077026247978,
+          2.6915111541748047,
+          -2.4407427190453745e-09
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandRing1",
+        "parent": 44
+      },
+      "id": 57,
+      "transform": {
+        "position": [
+          -0.985334575176239,
+          7.492674827575684,
+          0.018888039514422417
+        ],
+        "rotationEulerDeg": [
+          0.8890283107757568,
+          0.016384951770305634,
+          1.055894374847412
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandRing2",
+        "parent": 57
+      },
+      "id": 58,
+      "transform": {
+        "position": [
+          0.001495633041486144,
+          2.815507650375366,
+          -9.423928304386209e-09
+        ],
+        "rotationEulerDeg": [
+          -0.709153413772583,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandRing3",
+        "parent": 58
+      },
+      "id": 59,
+      "transform": {
+        "position": [
+          -6.295509956544265e-05,
+          2.7356841564178467,
+          1.1235101737838704e-09
+        ],
+        "rotationEulerDeg": [
+          -0.7792523503303528,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          0.9999999403953552,
+          0.9999999403953552
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandRing4",
+        "parent": 59
+      },
+      "id": 60,
+      "transform": {
+        "position": [
+          -0.0014326656237244606,
+          2.353179693222046,
+          -3.216939603589708e-09
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandPinky1",
+        "parent": 44
+      },
+      "id": 61,
+      "transform": {
+        "position": [
+          -2.417742967605591,
+          7.441802978515625,
+          -0.0910135805606842
+        ],
+        "rotationEulerDeg": [
+          1.2473170757293701,
+          0.0993913859128952,
+          4.556301593780518
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          0.9999999403953552
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandPinky2",
+        "parent": 61
+      },
+      "id": 62,
+      "transform": {
+        "position": [
+          -0.0007026145467534661,
+          2.44931960105896,
+          -1.0709882758419553e-08
+        ],
+        "rotationEulerDeg": [
+          -3.90466046333313,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandPinky3",
+        "parent": 62
+      },
+      "id": 63,
+      "transform": {
+        "position": [
+          -0.006402268540114164,
+          1.966046929359436,
+          -2.640291540956241e-09
+        ],
+        "rotationEulerDeg": [
+          9.749619483947754,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightHandPinky4",
+        "parent": 63
+      },
+      "id": 64,
+      "transform": {
+        "position": [
+          0.007104930467903614,
+          1.6121032238006592,
+          1.5345293036261864e-08
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftUpLeg",
+        "parent": 10
+      },
+      "id": 65,
+      "transform": {
+        "position": [
+          6.62017822265625,
+          -8.816845893859863,
+          0.4471827745437622
+        ],
+        "rotationEulerDeg": [
+          0.8933021426200867,
+          -1.0673467443211848e-07,
+          -176.23268127441406
+        ],
+        "scale": [
+          0.9999999403953552,
+          0.9999999403953552,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftLeg",
+        "parent": 65
+      },
+      "id": 66,
+      "transform": {
+        "position": [
+          -0.3722563683986664,
+          36.18519973754883,
+          -0.08833976089954376
+        ],
+        "rotationEulerDeg": [
+          -0.36880746483802795,
+          0.015574468299746513,
+          -2.4181387424468994
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftFoot",
+        "parent": 66
+      },
+      "id": 67,
+      "transform": {
+        "position": [
+          5.085549048544635e-08,
+          46.2630615234375,
+          7.346706354383059e-08
+        ],
+        "rotationEulerDeg": [
+          -49.43326950073242,
+          -2.8582000732421875,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftToeBase",
+        "parent": 67
+      },
+      "id": 68,
+      "transform": {
+        "position": [
+          2.704429924449414e-08,
+          16.36859893798828,
+          6.687007498840103e-07
+        ],
+        "rotationEulerDeg": [
+          -38.3627815246582,
+          3.2196359634399414,
+          1.3610781479655998e-07
+        ],
+        "scale": [
+          0.9999999403953552,
+          0.9999999403953552,
+          0.9999999403953552
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:LeftToe_End",
+        "parent": 68
+      },
+      "id": 69,
+      "transform": {
+        "position": [
+          1.8163834880624563e-09,
+          6.665021896362305,
+          -4.890748250829802e-09
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightUpLeg",
+        "parent": 10
+      },
+      "id": 70,
+      "transform": {
+        "position": [
+          -6.62017822265625,
+          -8.816848754882813,
+          0.4471827745437622
+        ],
+        "rotationEulerDeg": [
+          0.4088554084300995,
+          -6.753653991609099e-08,
+          176.2322998046875
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightLeg",
+        "parent": 70
+      },
+      "id": 71,
+      "transform": {
+        "position": [
+          0.3721143901348114,
+          36.18389892578125,
+          -0.4961574375629425
+        ],
+        "rotationEulerDeg": [
+          -0.052169784903526306,
+          -0.002203156938776374,
+          2.418194055557251
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightFoot",
+        "parent": 71
+      },
+      "id": 72,
+      "transform": {
+        "position": [
+          -6.815705688723028e-08,
+          46.25334930419922,
+          3.515941671139444e-08
+        ],
+        "rotationEulerDeg": [
+          -51.596031188964844,
+          2.679110288619995,
+          1.7179868905259355e-07
+        ],
+        "scale": [
+          1.0,
+          0.9999999403953552,
+          0.9999999403953552
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightToeBase",
+        "parent": 72
+      },
+      "id": 73,
+      "transform": {
+        "position": [
+          3.030145023785735e-10,
+          16.86341094970703,
+          2.900258664340072e-07
+        ],
+        "rotationEulerDeg": [
+          -36.997867584228516,
+          -3.046461343765259,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "mixamorig:RightToe_End",
+        "parent": 73
+      },
+      "id": 74,
+      "transform": {
+        "position": [
+          3.18805604138106e-09,
+          6.677562713623047,
+          -5.6875375520348825e-09
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": false,
+        "name": "Area Light (Rect)",
+        "parent": 0
+      },
+      "id": 75,
+      "light": {
+        "areaSize": [
+          3.0820000171661377,
+          0.019999999552965164
+        ],
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "cookieMode": 0,
+        "cookieTexGuid": "",
+        "innerDeg": 37.141998291015625,
+        "intensity": 22.104999542236328,
+        "lightingMask": 0,
+        "outerDeg": 18.968000411987305,
+        "range": 14.387999534606934,
+        "secondaryColor": [
+          0.2199999988079071,
+          0.18000000715255737,
+          0.15000000596046448
+        ],
+        "shadowIndex": -1,
+        "type": 6
+      },
+      "transform": {
+        "position": [
+          0.0,
+          1.8696147203445435,
+          -0.652949869632721
+        ],
+        "rotationEulerDeg": [
+          25.000017166137695,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          0.9999996423721313,
+          0.9999996423721313
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "Cube",
+        "parent": 0
+      },
+      "id": 76,
+      "meshRenderer": {
+        "albedo": [
+          0.8500000238418579,
+          0.8500000238418579,
+          0.8799999952316284
+        ],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 1,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 4,
+        "metallic": 1.0,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 1,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.25,
+        "useChecker": false,
+        "useTextures": true
+      },
+      "transform": {
+        "position": [
+          -14.007891654968262,
+          0.6000000238418579,
+          -1.3862876892089844
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          6.5,
+          9.050000190734863,
+          1.0
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": false,
+        "name": "Spot Light",
+        "parent": 0
+      },
+      "id": 77,
+      "light": {
+        "areaSize": [
+          2.0,
+          1.2000000476837158
+        ],
+        "color": [
+          0.800000011920929,
+          0.8999999761581421,
+          1.0
+        ],
+        "cookieMode": -2,
+        "cookieTexGuid": "",
+        "innerDeg": 18.0,
+        "intensity": 8.0,
+        "lightingMask": 0,
+        "outerDeg": 32.0,
+        "range": 12.0,
+        "secondaryColor": [
+          0.2199999988079071,
+          0.18000000715255737,
+          0.15000000596046448
+        ],
+        "shadowIndex": -1,
+        "type": 2
+      },
+      "transform": {
+        "position": [
+          -0.25795501470565796,
+          4.627467632293701,
+          -5.986474514007568
+        ],
+        "rotationEulerDeg": [
+          34.999996185302734,
+          363.0,
+          1.0422650120744947e-06
+        ],
+        "scale": [
+          1.0000001192092896,
+          1.0,
+          1.0000001192092896
+        ]
+      }
+    },
+    {
+      "hierarchy": {
+        "active": true,
+        "name": "Cube (Copy)",
+        "parent": 0
+      },
+      "id": 78,
+      "meshRenderer": {
+        "albedo": [
+          0.8500000238418579,
+          0.8500000238418579,
+          0.8799999952316284
+        ],
+        "animatorEntity": 0,
+        "castShadow": true,
+        "lightingId": 1,
+        "materialId": 1,
+        "materials": [],
+        "meshSource": 4,
+        "metallic": 0.20000000298023224,
+        "modelGuid": "",
+        "modelMeshIndex": -1,
+        "outlineMask": 1,
+        "overrideAlbedoGuid": "",
+        "roughness": 0.25,
+        "useChecker": false,
+        "useTextures": true
+      },
+      "transform": {
+        "position": [
+          19.801828384399414,
+          0.6000000238418579,
+          -1.3862876892089844
+        ],
+        "rotationEulerDeg": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          6.5,
+          9.050000190734863,
+          1.0
+        ]
+      }
+    }
+  ],
+  "renderSettings": {
+    "bloomEnabled": true,
+    "bloomIntensity": 0.6000000238418579,
+    "bloomThreshold": 1.0,
+    "chromaticAberration": 0.0024999999441206455,
+    "debugView": 0,
+    "diffusionIntensity": 0.15000000596046448,
+    "drawSkybox": true,
+    "edgeRimEnabled": true,
+    "exposure": 1.0,
+    "fogAnisotropy": -0.4880000054836273,
+    "fogBaseHeight": -1.944000005722046,
+    "fogColor": [
+      0.550000011920929,
+      0.699999988079071,
+      0.8999999761581421
+    ],
+    "fogDensity": 0.14569999277591705,
+    "fogEnabled": true,
+    "fogHeightFalloff": 0.20100000500679016,
+    "fogMaxDistance": 39.6150016784668,
+    "fogScattering": 0.2590000033378601,
+    "fogSteps": 8,
+    "gradeContrast": 1.0499999523162842,
+    "gradeSaturation": 1.0499999523162842,
+    "gradeTint": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "hdrEnvPath": "C:\\Users\\hide\\Downloads\\old_hall_4k.hdr",
+    "iblIntensity": 0.9390000104904175,
+    "iblRotation": 6.2831854820251465,
+    "lightingLayers": [
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Stage / Env",
+        "pitchScale": 1.0,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Character",
+        "pitchScale": 0.3499999940395355,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Chara_Face",
+        "pitchScale": 0.3499999940395355,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Chara_Hair",
+        "pitchScale": 0.3499999940395355,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Accent / Prop",
+        "pitchScale": 1.0,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.5789999961853027,
+        "iblScale": 1.2430000305175781,
+        "name": "VFX",
+        "pitchScale": 1.0,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Layer 6",
+        "pitchScale": 1.0,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "directScale": 1.0,
+        "iblScale": 1.0,
+        "name": "Layer 7",
+        "pitchScale": 1.0,
+        "shadowStrength": 1.0,
+        "tintColor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    ],
+    "outlineColor": [
+      0.07999999821186066,
+      0.05000000074505806,
+      0.07999999821186066
+    ],
+    "outlineDepthThresh": 0.15000000596046448,
+    "outlineEnabled": true,
+    "outlineNormalThresh": 0.4000000059604645,
+    "outlineThickness": 1.5,
+    "rimColor": [
+      1.0,
+      0.8999999761581421,
+      0.75
+    ],
+    "rimDepthThresh": 0.25,
+    "rimEnabled": true,
+    "rimIntensity": 2.0,
+    "rimOffsetPx": 3.0,
+    "shadowBias": 0.0007999999797903001,
+    "shadowEnabled": true,
+    "shadowNormalBias": 0.019999999552965164,
+    "shadowPcf": true,
+    "smaaEnabled": true,
+    "smaaMaxSearchSteps": 16,
+    "smaaThreshold": 0.07999999821186066,
+    "ssaoBias": 0.02500000037252903,
+    "ssaoEnabled": true,
+    "ssaoPower": 1.5,
+    "ssaoRadius": 0.5,
+    "ssrEnabled": true,
+    "ssrIntensity": 1.0,
+    "ssrMaxDistance": 8.0,
+    "ssrMaxRoughness": 0.6499999761581421,
+    "ssrStepSize": 0.15000000596046448,
+    "ssrThickness": 0.30000001192092896,
+    "toonBlend": 0.0,
+    "toonDirectCurve": [
+      [
+        0.0,
+        0.05000000074505806
+      ],
+      [
+        0.2199999988079071,
+        0.30000001192092896
+      ],
+      [
+        0.47999998927116394,
+        0.6200000047683716
+      ],
+      [
+        0.75,
+        1.0
+      ]
+    ],
+    "toonDirectStepMode": false,
+    "toonIndirectCurve": [
+      [
+        0.0,
+        0.05000000074505806
+      ],
+      [
+        0.2199999988079071,
+        0.30000001192092896
+      ],
+      [
+        0.47999998927116394,
+        0.6200000047683716
+      ],
+      [
+        0.75,
+        1.0
+      ]
+    ],
+    "toonIndirectCurveEnabled": true,
+    "toonIndirectSat": 1.350000023841858,
+    "toonIndirectStepMode": true,
+    "toonShadowFloor": 0.25,
+    "toonShadowTint": [
+      0.75,
+      0.800000011920929,
+      1.0499999523162842
+    ],
+    "toonSoftness": 0.05000000074505806,
+    "toonThreshold": 0.4410000145435333,
+    "vignetteIntensity": 0.25
+  },
+  "version": 1
+}

@@ -646,7 +646,7 @@
     "debugView": 0,
     "diffusionIntensity": 0.10000000149011612,
     "drawSkybox": false,
-    "edgeRimEnabled": false,
+    "edgeRimEnabled": true,
     "exposure": 1.0,
     "fogAnisotropy": 0.6499999761581421,
     "fogBaseHeight": 0.0,
